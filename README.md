@@ -1,54 +1,34 @@
-# MyFinance — Personal Money Manager
+# MyFinance 2.0
 
-A React + Vite starter app for tracking income, monthly savings targets, daily spending budgets, expenses and custom categories.
+A responsive personal finance dashboard with Supabase authentication, individual cloud profiles, editable finance data, theme switching, page navigation, PWA installation and web-push notification scaffolding.
 
-## Run locally
+## 1. Supabase setup
+1. Create a project at https://supabase.com.
+2. In **SQL Editor**, run `supabase/schema.sql`.
+3. In **Authentication → Providers → Email**, enable Email.
+4. In **Authentication → URL Configuration**, add your Vercel deployment URL to Site URL and Redirect URLs.
+5. Copy the Project URL and publishable/anon key.
 
-1. Install Node.js (LTS).
-2. Open a terminal in this folder.
-3. Run:
+## 2. Environment variables
+Copy `.env.example` to `.env.local` for local development. Set the same variables in Vercel → Project → Settings → Environment Variables:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server only; never add the `VITE_` prefix)
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT`
+- `CRON_SECRET`
 
-   ```bash
-   npm install
-   npm run dev
-   ```
+Generate VAPID keys with `npx web-push generate-vapid-keys`. Keep the private key and service-role key secret. Set the public key in the app's `VITE_VAPID_PUBLIC_KEY` environment variable too.
 
-4. Open the local URL printed by Vite (usually http://localhost:5173).
+## 3. Build and deploy
+Run `npm install`, then `npm run build`. Push the project to GitHub and import it into Vercel. Framework: Vite; build: `npm run build`; output: `dist`.
 
-## Production build
+## 4. Push notifications
+The app registers `public/sw.js`. Users must sign in, grant browser notification permission, and enable notifications in Settings. `/api/subscribe` saves their subscription. `vercel.json` schedules `/api/cron` daily at 09:00 UTC; adjust the schedule for your desired local time. Vercel Cron availability depends on your Vercel plan. The scheduled endpoint checks current-month spending against the flexible budget and sends daily reminders / 80% / 100% budget alerts. It currently sends one daily check-in notification per opted-in user; it does not send an instant alert at the exact moment an expense is entered.
 
-```bash
-npm run build
-npm run preview
-```
-
-Vite creates the production website in `dist/`.
-
-## Deploy to Vercel
-
-1. Push this folder to a GitHub repository.
-2. In Vercel, choose **Add New → Project** and import the repository.
-3. Framework preset: **Vite**.
-4. Build command: `npm run build`.
-5. Output directory: `dist`.
-6. Deploy.
-
-## Push to GitHub
-
-Create an empty repository on GitHub, then run these commands from this folder (replace the URL):
-
-```bash
-git init
-git add .
-git commit -m "Initial MyFinance app"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-git push -u origin main
-```
-
-## Important data and security notes
-
-- This starter stores data in the current browser's `localStorage`. It does not yet have login, cloud sync, or a shared database.
-- Browser data is not automatically synchronized between devices or browsers. Use **Customize → Export data backup** to save a JSON backup.
-- Do not treat this starter as a secure financial records vault. Before using it for sensitive or multi-user financial data, add authentication, per-user database access controls, secure backups, and review the security configuration.
-- The daily spending target is calculated from monthly income minus the savings target and fixed monthly expenses, then divided by the remaining calendar days in the current month. Enter actual fixed expenses and record expenses consistently for a useful estimate.
+## Notes
+- Supabase Auth protects the finance dashboard; there is no shared hard-coded website password.
+- Finance data is isolated by Supabase user ID and protected by row-level security.
+- The app can run in local-only preview mode without Supabase variables, but sign-in/cloud sync/push subscriptions require Supabase configuration.
+- This is a budgeting aid, not a bank integration or financial advice service.
