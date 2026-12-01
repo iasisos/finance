@@ -22,6 +22,8 @@ export default function App() {
   const [amount,setAmount] = useState(""); const [category,setCategory] = useState("Food"); const [note,setNote] = useState("");
   const [newCategory,setNewCategory] = useState(""); const [profileName,setProfileName] = useState("");
   const [busy,setBusy] = useState(false); const [toast,setToast] = useState("");
+  const [dataError,setDataError] = useState("");
+  const [saveStatus,setSaveStatus] = useState("idle");
 
   useEffect(() => {
     if (!supabaseReady) return;
@@ -32,20 +34,74 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme=theme; document.documentElement.style.setProperty("--accent",accent); localStorage.setItem("mf-theme",theme); localStorage.setItem("mf-accent",accent); },[theme,accent]);
   useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{}); },[]);
   useEffect(() => {
-    if (!session?.user) { setData(initial); setDataLoaded(false); return; }
-    let active=true; setDataLoaded(false);
-    supabase.from("finance_data").select("data").eq("user_id",session.user.id).maybeSingle().then(({data:row})=>{
-      if(active && row?.data) { setData({...initial,...row.data}); setProfileName(row.data.profile?.name || ""); }
-      else if(active) setData({...initial,profile:{...initial.profile,name:session.user.user_metadata?.name || ""}});
-      if(active) setDataLoaded(true);
+    if (!session?.user) {
+      setData(initial);
+      setDataLoaded(false);
+      setDataError("");
+      setSaveStatus("idle");
+      return;
+    }
+
+    let active = true;
+    setDataLoaded(false);
+    setDataError("");
+    setSaveStatus("loading");
+
+    const loadFinanceData = async () => {
+      const { data: row, error } = await supabase
+        .from("finance_data")
+        .select("data")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (!active) return;
+      // A failed read is not an empty account. Never overwrite data after a failed read.
+      if (error) {
+        setDataError(`Couldn't load your saved finance data: ${error.message}`);
+        setSaveStatus("error");
+        return;
+      }
+
+      if (row?.data && typeof row.data === "object") {
+        setData({ ...initial, ...row.data, profile: { ...initial.profile, ...(row.data.profile || {}) } });
+        setProfileName(row.data.profile?.name || "");
+      } else {
+        setData({ ...initial, profile: { ...initial.profile, name: session.user.user_metadata?.name || "" } });
+      }
+      setDataLoaded(true);
+      setSaveStatus(row ? "saved" : "pending");
+    };
+
+    loadFinanceData().catch(error => {
+      if (!active) return;
+      setDataError(`Couldn't load your saved finance data: ${error.message || "Unknown error"}`);
+      setSaveStatus("error");
     });
-    return ()=>{active=false;};
-  },[session?.user?.id]);
+
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
   useEffect(() => {
-    if (!session?.user || !dataLoaded) return;
-    const timer=setTimeout(()=>supabase.from("finance_data").upsert({user_id:session.user.id,data,updated_at:new Date().toISOString()},{onConflict:"user_id"}),650);
-    return ()=>clearTimeout(timer);
-  },[data,dataLoaded,session?.user?.id]);
+    if (!session?.user || !dataLoaded || dataError) return;
+    setSaveStatus("saving");
+    const timer = setTimeout(async () => {
+      const { error } = await supabase
+        .from("finance_data")
+        .upsert(
+          { user_id: session.user.id, data, updated_at: new Date().toISOString() },
+          { onConflict: "user_id" }
+        );
+      if (error) {
+        setSaveStatus("error");
+        setDataError(`Couldn't save your changes: ${error.message}`);
+      } else {
+        setSaveStatus("saved");
+        setDataError("");
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [data, dataLoaded, dataError, session?.user?.id]);
+
 
   const update=(key,value)=>setData(d=>({...d,[key]:value}));
   const now=new Date(), monthTx=data.transactions.filter(t=>{const d=new Date(t.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});
@@ -79,11 +135,20 @@ export default function App() {
   if (!authReady) return <div className="setup-screen"><div className="loader-orb">✦</div><p>Getting your money space ready…</p></div>;
   if (!session) return <div className="auth-screen"><div className="auth-art"><div className="floating f1">✦</div><div className="floating f2">₹</div><div className="art-orb"><span>my</span><b>finance</b><small>little steps, big goals</small></div><p>Make room for what matters.</p></div><form className="auth-card" onSubmit={authSubmit}><div className="brand"><span className="brand-mark">✦</span> MyFinance</div><p className="kicker">{authMode==="signup"?"YOUR OWN MONEY SPACE":"WELCOME BACK"}</p><h1>{authMode==="signup"?"Create your account":"Good to see you!"}</h1><p className="muted">{authMode==="signup"?"Start building better money habits, one day at a time.":"Sign in to pick up where you left off."}</p>{authMode==="signup"&&<><label>Your name</label><input required value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="How should we call you?" /></>}<label>Email address</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><label>Password</label><input type="password" minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/>{authError&&<p className="error">{authError}</p>}<button className="button-primary full" disabled={busy}>{busy?"Please wait…":authMode==="signup"?"Create my account":"Sign in securely"}</button><p className="switch-auth">{authMode==="signup"?"Already have an account?":"New to MyFinance?"} <button type="button" onClick={()=>{setAuthMode(authMode==="signup"?"signin":"signup");setAuthError("");}}>{authMode==="signup"?"Sign in":"Create account"}</button></p><p className="secure-note">🔒 Your account and finance data are private to you.</p></form></div>;
 
+  if (session && !dataLoaded) return <div className="setup-screen"><div className="setup-card"><div className="brand-mark">✦</div><h1>{dataError ? "Your data needs attention" : "Loading your saved money space…"}</h1><p>{dataError || "Please wait while we retrieve your saved finance data."}</p>{dataError && <button className="button-primary" onClick={() => window.location.reload()}>Try again</button>}</div></div>;
+
   const go=p=>setPage(p);
   const pageTitle=page==="Overview"?"Your money, in a happy place":page;
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><span className="brand-mark">✦</span><span>MyFinance<small>YOUR MONEY COMPANION</small></span></div><div className="nav-label">WORKSPACE</div><nav>{nav.map(([name,icon])=><button key={name} className={`nav-link ${page===name?"selected":""}`} onClick={()=>go(name)}><span>{icon}</span>{name}{name==="Add Expense"&&<i>+</i>}</button>)}</nav><div className="side-tip"><span>🌱</span><b>Small steps count.</b><p>Every mindful choice moves you forward.</p></div><button className="user-mini" onClick={()=>go("Profile")}><div className="avatar">{(data.profile.name||session.user.email||"M").slice(0,1).toUpperCase()}</div><span><b>{data.profile.name||"Your profile"}</b><small>Personal account</small></span><span>›</span></button></aside>
     <main className="main-area"><header className="topbar"><div><p className="date-line">{now.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</p><h1>{pageTitle}</h1></div><div className="top-actions"><button className="icon-button" title="Toggle theme" onClick={()=>setTheme(theme==="light"?"dark":"light")}>{theme==="light"?"☾":"☀"}</button><button className="add-top" onClick={()=>go("Add Expense")}>＋ <span>Add expense</span></button><button className="avatar small" onClick={()=>go("Profile")}>{(data.profile.name||session.user.email||"M").slice(0,1).toUpperCase()}</button></div></header>
+    <div className="cloud-save-status" role="status" aria-live="polite">
+      {saveStatus==="loading" && "Loading saved data…"}
+      {saveStatus==="saving" && "Saving changes…"}
+      {saveStatus==="saved" && "✓ All changes saved"}
+      {saveStatus==="error" && "Cloud sync needs attention"}
+    </div>
+    {dataError && <div className="cloud-error" role="alert"><b>Cloud sync problem</b><p>{dataError}</p><small>Your changes have not been confirmed as saved. Please don't refresh yet.</small></div>}
 
     {page==="Overview"&&<div className="page-enter"><section className="hero"><div className="hero-copy"><span className="pill">✦ YOUR MONTHLY MOMENTUM</span><h2>Hey {data.profile.name?.split(" ")[0]||"there"}, you're making progress!</h2><p>A clearer picture today makes a brighter tomorrow. Here's your money snapshot.</p><button onClick={()=>go("Reports")} className="hero-link">Explore your report <span>→</span></button></div><div className="hero-art"><div className="sun"></div><div className="plant">✿</div><div className="coin">₹</div><div className="spark s1">✦</div><div className="spark s2">✧</div></div></section>
       <div className="section-title"><div><span className="kicker">THE BIG PICTURE</span><h3>Your monthly snapshot</h3></div><span className="month-tag">● {now.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</span></div>
