@@ -32,3 +32,8 @@ The app registers `public/sw.js`. Users must sign in, grant browser notification
 - Finance data is isolated by Supabase user ID and protected by row-level security.
 - The app can run in local-only preview mode without Supabase variables, but sign-in/cloud sync/push subscriptions require Supabase configuration.
 - This is a budgeting aid, not a bank integration or financial advice service.
+
+## Cloud-save reliability update
+The dashboard now loads the signed-in user's `finance_data` row before allowing the dashboard to render, checks Supabase read/write errors, and displays cloud-save status. A failed read is no longer treated as an empty account, preventing accidental overwrites.
+
+If the `finance_data` table does not exist yet, or its policies are missing, run `supabase/schema.sql` in the Supabase SQL Editor using the project owner account. Then redeploy. The signed-in user must be allowed by the table's RLS policies to select, insert, and update only their own `user_id` row.
