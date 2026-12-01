@@ -15,3 +15,18 @@ body{margin:0;min-width:320px;background:var(--bg);color:var(--text);transition:
 .cloud-error{border:1px solid #d97757;background:rgba(217,119,87,.09);border-radius:14px;padding:14px 16px;margin:0 0 18px;color:var(--text)}
 .cloud-error p{margin:6px 0;font-size:13px;overflow-wrap:anywhere}
 .cloud-error small{display:block;color:var(--muted);font-size:11px}
+
+/* Daily / monthly / calendar-year tracking */
+.carry-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.carry-line b{color:var(--text)}
+.savings-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.savings-summary-grid>div{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--soft)}
+.savings-summary-grid small{font-size:10px;color:var(--muted)}
+.savings-summary-grid b{font-size:18px}
+.saving-entry-box{display:grid;gap:9px;padding:16px;margin:18px 0;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.saving-entry-box h3{margin:0 0 4px}
+.saving-entry-box label{font-size:11px;font-weight:700;margin-top:5px}
+.year-month-row{display:grid;grid-template-columns:55px 1fr 1fr;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px}
+.year-month-row span{color:var(--muted)}
+.year-month-row strong{text-align:right}
+@media(max-width:480px){.year-month-row{grid-template-columns:42px 1fr}.year-month-row strong{grid-column:2;text-align:left}}
