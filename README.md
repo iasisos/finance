@@ -37,3 +37,12 @@ The app registers `public/sw.js`. Users must sign in, grant browser notification
 The dashboard now loads the signed-in user's `finance_data` row before allowing the dashboard to render, checks Supabase read/write errors, and displays cloud-save status. A failed read is no longer treated as an empty account, preventing accidental overwrites.
 
 If the `finance_data` table does not exist yet, or its policies are missing, run `supabase/schema.sql` in the Supabase SQL Editor using the project owner account. Then redeploy. The signed-in user must be allowed by the table's RLS policies to select, insert, and update only their own `user_id` row.
+
+
+## Daily, monthly and calendar-year tracker
+- Expense records include a selectable date and time.
+- Savings deposits are tracked separately with amount, date/time and an optional note.
+- Dashboard and reports show daily, current-month and calendar-year totals.
+- Yearly reporting follows the January–December calendar year.
+- The daily comfort-zone amount is recalculated as remaining monthly flexible budget divided by remaining calendar days. Unused money therefore carries forward within the month; the pool resets at the start of the next month.
+- New savings records are stored in the existing `finance_data.data` JSON object under `savingsEntries`; no SQL migration is needed.
