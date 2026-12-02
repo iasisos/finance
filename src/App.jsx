@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase, supabaseReady } from "./supabase";
+import Investments from "./Investments";
 
 const initial = { salary: 0, extraIncome: 0, savingsGoal: 0, fixedExpenses: 0,
   categories: ["Food", "Travel", "Shopping", "Bills", "Health", "Other"], transactions: [], savingsEntries: [],
