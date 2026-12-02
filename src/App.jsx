@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase, supabaseReady } from "./supabase";
 import Investments from "./Investments";
 
-const initial = { salary: 0, extraIncome: 0, savingsGoal: 0, fixedExpenses: 0,
+const initial = { salary: 0, extraIncome: 0, savingsGoal: 0, fixedExpenses: 0,investments: []
   categories: ["Food", "Travel", "Shopping", "Bills", "Health", "Other"], transactions: [], savingsEntries: [],
   profile: { name: "", avatar: "" }, notificationSettings: { dailyReminder: true } };
 const money = n => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(n || 0));
