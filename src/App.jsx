@@ -11,7 +11,14 @@ const localDateTimeInput = (d=new Date()) => `${localDateKey(d)}T${String(d.getH
 const sameMonth = (value, now) => { const d=new Date(value); return !Number.isNaN(d.getTime()) && d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear(); };
 const sameYear = (value, year) => { const d=new Date(value); return !Number.isNaN(d.getTime()) && d.getFullYear()===year; };
 const nav = [
-  ["Overview","⌂"],["Add Expense","＋"],["Transactions","▤"],["Savings Goals","✧"],["Reports","◒"],["Profile","☺"],["Settings","⚙"]
+  ["Overview","⌂"],
+  ["Add Expense","＋"],
+  ["Transactions","▤"],
+  ["Investments","📈"],
+  ["Savings Goals","✧"],
+  ["Reports","◒"],
+  ["Profile","☺"],
+  ["Settings","⚙"]
 ];
 function Stat({label,value,icon,tone,sub,onClick}) { return <button className={`stat-card ${tone}`} onClick={onClick}><span className="stat-icon">{icon}</span><span className="stat-label">{label}</span><strong>{value}</strong><small>{sub}</small></button>; }
 
