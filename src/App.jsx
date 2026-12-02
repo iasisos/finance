@@ -15,7 +15,6 @@ const initial = {
   profile: { name: "", avatar: "" },
   notificationSettings: { dailyReminder: true }
 };
-
 const money = n => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(n || 0));
 const localDateKey = (d=new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const localDateTimeInput = (d=new Date()) => `${localDateKey(d)}T${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
