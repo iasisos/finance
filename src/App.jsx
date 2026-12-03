@@ -268,6 +268,22 @@ export default function App() {
   const monthlySavings = sum(monthSavings);
   const yearlySavings = sum(yearSavings);
   const totalSavings = sum(allSavings);
+  // Investment portfolio summary
+const allInvestments = data.investments || [];
+
+const totalInvested = allInvestments.reduce(
+  (total, item) =>
+    total + Number(item.investedAmount ?? item.invested ?? item.amount ?? 0),
+  0
+);
+
+const currentPortfolioValue = allInvestments.reduce(
+  (total, item) =>
+    total + Number(item.currentValue ?? item.current_value ?? 0),
+  0
+);
+
+const investmentProfitLoss = currentPortfolioValue - totalInvested;
   const todaySaved = sum(todaySavings);
   const yearSpent = sum(yearTx);
 
