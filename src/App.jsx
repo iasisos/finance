@@ -1519,61 +1519,69 @@ export default function App() {
 
         {/* PROFILE */}
         {page === "Profile" && (
-          <section className="surface form-surface page-enter">
-            <AvatarUpload
-  supabase={supabase}
-  userId={session.user.id}
-  currentPath={data.profile.avatarPath}
-  onUploaded={async (path) => {
-    update("profile", {
-      ...data.profile,
-      avatarPath: path
-    });
-  }}
-  onRemoved={async () => {
-    update("profile", {
-      ...data.profile,
-      avatarPath: ""
-    });
-  }}
-/>
-            <span className="kicker">THIS IS YOUR SPACE</span>
-            <h2>Your profile</h2>
+  <section className="surface form-surface page-enter">
+    <span className="kicker">THIS IS YOUR SPACE</span>
 
-            <div className="profile-preview">
-              <div className="avatar large">
-                {(data.profile.name || session.user.email || "M")
-                  .slice(0, 1)
-                  .toUpperCase()}
-              </div>
-              <div>
-                <b>{data.profile.name || "Your name"}</b>
-                <small>{session.user.email}</small>
-              </div>
-            </div>
+    <h2>Your profile</h2>
 
-            <label>Display name</label>
-            <input
-              value={data.profile.name || ""}
-              onChange={(e) =>
-                update("profile", {
-                  ...data.profile,
-                  name: e.target.value
-                })
-              }
-              placeholder="Your name"
-            />
+    <div className="profile-preview">
+      <div className="avatar large">
+        {(data.profile.name || session.user.email || "M")
+          .slice(0, 1)
+          .toUpperCase()}
+      </div>
 
-            <p className="muted">
-              Signed in securely with your personal account.
-            </p>
+      <div>
+        <b>{data.profile.name || "Your name"}</b>
+        <small>{session.user.email}</small>
+      </div>
+    </div>
 
-            <button className="button-secondary" onClick={signOut}>
-              Sign out
-            </button>
-          </section>
-        )}
+    <label>Display name</label>
 
+    <input
+      value={data.profile.name || ""}
+      onChange={(e) =>
+        update("profile", {
+          ...data.profile,
+          name: e.target.value
+        })
+      }
+      placeholder="Your name"
+    />
+
+    <div className="saving-entry-box">
+      <AvatarUpload
+        supabase={supabase}
+        userId={session.user.id}
+        currentPath={data.profile.avatar || ""}
+        onUploaded={async (path) => {
+          update("profile", {
+            ...data.profile,
+            avatar: path
+          });
+        }}
+        onRemoved={() => {
+          update("profile", {
+            ...data.profile,
+            avatar: ""
+          });
+        }}
+      />
+    </div>
+
+    <p className="muted">
+      Signed in securely with your personal account.
+    </p>
+
+    <button
+      className="button-secondary"
+      onClick={signOut}
+    >
+      Sign out
+    </button>
+  </section>
+)}
         {/* SETTINGS */}
         {page === "Settings" && (
           <section className="surface form-surface page-enter">
