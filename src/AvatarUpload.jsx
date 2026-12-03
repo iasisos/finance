@@ -31,17 +31,20 @@ export default function AvatarUpload({
     let active = true;
 
     async function loadAvatar() {
-      if (!currentPath) {
-        setSavedUrl("");
-        return;
-      }
+      setSavedUrl("");
+
+      if (!currentPath) return;
 
       const { data, error } = await supabase.storage
         .from("avatars")
         .createSignedUrl(currentPath, 3600);
 
-      if (active && !error) {
+      if (active && !error && data?.signedUrl) {
         setSavedUrl(data.signedUrl);
+      }
+
+      if (active && error) {
+        setMessage("Could not load your saved photo.");
       }
     }
 
@@ -54,11 +57,10 @@ export default function AvatarUpload({
 
   const choosePhoto = (e) => {
     const selected = e.target.files?.[0];
-
     if (!selected) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-      setMessage("Please select a JPG, PNG or WEBP image.");
+      setMessage("Please select JPG, PNG or WEBP.");
       return;
     }
 
@@ -72,7 +74,7 @@ export default function AvatarUpload({
   };
 
   const uploadPhoto = async () => {
-    if (!file || !userId) return;
+    if (!file || !userId || loading) return;
 
     setLoading(true);
     setMessage("");
@@ -90,8 +92,8 @@ export default function AvatarUpload({
 
       if (error) throw error;
 
-      setFile(null);
       await onUploaded(path);
+      setFile(null);
       setMessage("Your photo was saved successfully! ✨");
     } catch (error) {
       setMessage(error.message || "Upload failed.");
@@ -101,9 +103,10 @@ export default function AvatarUpload({
   };
 
   const removePhoto = async () => {
-    if (!currentPath) return;
+    if (!currentPath || loading) return;
 
     setLoading(true);
+    setMessage("");
 
     try {
       const { error } = await supabase.storage
@@ -113,8 +116,9 @@ export default function AvatarUpload({
       if (error) throw error;
 
       await onRemoved();
+      setFile(null);
       setSavedUrl("");
-      setMessage("Photo removed.");
+      setMessage("Photo removed successfully.");
     } catch (error) {
       setMessage(error.message || "Could not remove photo.");
     } finally {
@@ -125,7 +129,7 @@ export default function AvatarUpload({
   return (
     <div className="avatar-upload">
       <div className="avatar-preview">
-        {(preview || savedUrl) ? (
+        {preview || savedUrl ? (
           <img src={preview || savedUrl} alt="Your avatar" />
         ) : (
           <div className="avatar-placeholder">✦</div>
@@ -165,7 +169,11 @@ export default function AvatarUpload({
         </button>
       )}
 
-      {message && <p className="avatar-message">{message}</p>}
+      {message && (
+        <p className="avatar-message" role="status">
+          {message}
+        </p>
+      )}
 
       <small>JPG, PNG or WEBP · Maximum 5 MB</small>
     </div>
