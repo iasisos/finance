@@ -4,6 +4,7 @@ import { supabase, supabaseReady } from "./supabase";
 import Investments from "./Investments";
 import AvatarUpload from "./AvatarUpload";
 import MiniCompanion from "./MiniCompanion";
+import MiniAvatar from "./MiniAvatar";
 const initial = {
   salary: 0,
   extraIncome: 0,
@@ -696,6 +697,11 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <MiniAvatar
+  supabase={supabase}
+  avatarPath={data.profile.avatar}
+  name={data.profile.name || "Friend"}
+/>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">✦</span>
@@ -1746,3 +1752,5 @@ export default function App() {
     </div>
   );
 }
+
+<footer>Made for mindful money moments <span>✦</span></footer>
