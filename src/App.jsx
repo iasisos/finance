@@ -1520,6 +1520,23 @@ export default function App() {
         {/* PROFILE */}
         {page === "Profile" && (
           <section className="surface form-surface page-enter">
+            <AvatarUpload
+  supabase={supabase}
+  userId={session.user.id}
+  currentPath={data.profile.avatarPath}
+  onUploaded={async (path) => {
+    update("profile", {
+      ...data.profile,
+      avatarPath: path
+    });
+  }}
+  onRemoved={async () => {
+    update("profile", {
+      ...data.profile,
+      avatarPath: ""
+    });
+  }}
+/>
             <span className="kicker">THIS IS YOUR SPACE</span>
             <h2>Your profile</h2>
 
