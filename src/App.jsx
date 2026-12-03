@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase, supabaseReady } from "./supabase";
 import Investments from "./Investments";
 import AvatarUpload from "./AvatarUpload";
+import MiniCompanion from "./MiniCompanion";
 const initial = {
   salary: 0,
   extraIncome: 0,
@@ -702,6 +703,13 @@ export default function App() {
             MyFinance
             <small>YOUR MONEY COMPANION</small>
           </span>
+          <MiniCompanion
+  supabase={supabase}
+  avatarPath={data.profile.avatar}
+  name={data.profile.name || "Friend"}
+  dailyBudget={daily}
+  spentToday={todaySpent}
+/>
         </div>
 
         <div className="nav-label">WORKSPACE</div>
@@ -1523,6 +1531,23 @@ export default function App() {
     <span className="kicker">THIS IS YOUR SPACE</span>
 
     <h2>Your profile</h2>
+    <AvatarUpload
+  supabase={supabase}
+  userId={session.user.id}
+  currentPath={data.profile.avatar || ""}
+  onUploaded={(path) =>
+    update("profile", {
+      ...data.profile,
+      avatar: path
+    })
+  }
+  onRemoved={() =>
+    update("profile", {
+      ...data.profile,
+      avatar: ""
+    })
+  }
+/>
 
     <div className="profile-preview">
       <div className="avatar large">
