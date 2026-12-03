@@ -1,0 +1,102 @@
+
+.mini-avatar-walker {
+  position: fixed;
+  bottom: 22px;
+  left: 110px;
+  z-index: 9999;
+  animation: avatar-walk-across 18s ease-in-out infinite alternate;
+}
+
+.mini-avatar-character {
+  position: relative;
+  width: 76px;
+  height: 100px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  animation: avatar-bounce 0.55s ease-in-out infinite alternate;
+}
+
+.mini-avatar-character img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #d9b45b;
+  box-shadow: 0 5px 18px rgba(0,0,0,0.3);
+}
+
+.mini-avatar-character span:first-child {
+  font-size: 42px;
+  background: #8068e8;
+  border-radius: 50%;
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+
+.avatar-shadow {
+  position: absolute;
+  width: 42px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.2);
+  bottom: 3px;
+  animation: shadow-bounce 0.55s ease-in-out infinite alternate;
+}
+
+.mini-avatar-message {
+  position: absolute;
+  bottom: 110px;
+  left: 0;
+  width: 205px;
+  padding: 13px;
+  border-radius: 15px;
+  background: white;
+  color: #33294b;
+  font-size: 13px;
+  line-height: 1.7;
+  box-shadow: 0 5px 25px rgba(0,0,0,0.18);
+}
+
+@keyframes avatar-walk-across {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(min(65vw, 650px));
+  }
+}
+
+@keyframes avatar-bounce {
+  from {
+    transform: translateY(0) rotate(-3deg);
+  }
+  to {
+    transform: translateY(-9px) rotate(3deg);
+  }
+}
+
+@keyframes shadow-bounce {
+  from {
+    transform: scale(1);
+    opacity: 0.25;
+  }
+  to {
+    transform: scale(0.7);
+    opacity: 0.12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-avatar-walker,
+  .mini-avatar-character,
+  .avatar-shadow {
+    animation: none;
+  }
+}
