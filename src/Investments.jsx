@@ -1,136 +1,118 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 
-const money = (value) =>
+const money = n =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
-
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-const emptyForm = {
-  name: "",
-  type: "Stocks",
-  invested: "",
-  currentValue: "",
-  date: today(),
-  note: "",
-};
+    maximumFractionDigits: 2
+  }).format(Number(n || 0));
 
 export default function Investments({ entries = [], onChange }) {
-  const [form, setForm] = useState(emptyForm);
-  const [editing, setEditing] = useState(null);
+  const [name, setName] = useState("");
+  const [type, setType] = useState("Stocks");
+  const [amount, setAmount] = useState("");
+  const [currentValue, setCurrentValue] = useState("");
+  const [date, setDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [note, setNote] = useState("");
 
   const totalInvested = entries.reduce(
-    (sum, item) => sum + Number(item.invested || 0), 0
+    (sum, item) => sum + Number(item.amount || 0), 0
   );
 
-  const currentTotal = entries.reduce(
-    (sum, item) => sum + Number(item.currentValue || 0), 0
+  const totalValue = entries.reduce(
+    (sum, item) => sum + Number(item.currentValue ?? item.amount ?? 0), 0
   );
 
-  const profit = currentTotal - totalInvested;
-  const percentage = totalInvested
-    ? (profit / totalInvested) * 100
-    : 0;
+  const profitLoss = totalValue - totalInvested;
 
-  const saveInvestment = (e) => {
-    e.preventDefault();
-
-    if (!form.name.trim() || Number(form.invested) <= 0 ||
-        form.currentValue === "" || Number(form.currentValue) < 0) {
-      alert("Please enter valid investment details.");
+  const addInvestment = () => {
+    if (!name.trim() || Number(amount) <= 0 || Number(currentValue) < 0) {
+      alert("Please enter a name and valid investment amounts.");
       return;
     }
 
-    const item = {
-      ...form,
-      id: editing || crypto.randomUUID(),
-      invested: Number(form.invested),
-      currentValue: Number(form.currentValue),
+    const entry = {
+      id: crypto.randomUUID?.() || String(Date.now()),
+      name: name.trim(),
+      type,
+      amount: Number(amount),
+      currentValue: Number(currentValue),
+      date,
+      note: note.trim()
     };
 
-    const updated = editing
-      ? entries.map((x) => x.id === editing ? item : x)
-      : [item, ...entries];
+    onChange([entry, ...entries]);
 
-    onChange(updated);
-    setForm(emptyForm);
-    setEditing(null);
+    setName("");
+    setAmount("");
+    setCurrentValue("");
+    setNote("");
+    setDate(new Date().toISOString().slice(0, 10));
   };
 
-  const editInvestment = (item) => {
-    setEditing(item.id);
-    setForm({
-      ...item,
-      invested: String(item.invested),
-      currentValue: String(item.currentValue),
-    });
-  };
-
-  const deleteInvestment = (id) => {
-    if (window.confirm("Delete this investment?")) {
-      onChange(entries.filter((x) => x.id !== id));
-    }
-  };
-
-  const updateValue = (id, value) => {
-    if (value === "" || Number(value) < 0) return;
-    onChange(entries.map((x) =>
-      x.id === id ? { ...x, currentValue: Number(value) } : x
-    ));
+  const deleteInvestment = id => {
+    onChange(entries.filter(item => item.id !== id));
   };
 
   return (
-    <section className="investment-page">
-      <div className="investment-heading">
-        <span>YOUR WEALTH</span>
-        <h2>Investment Manager 📈</h2>
-        <p>Track your investments and watch your portfolio grow.</p>
-      </div>
-
-      <div className="investment-summary">
+    <div className="page-enter">
+      <div className="section-title">
         <div>
-          <small>Total invested</small>
-          <h2>{money(totalInvested)}</h2>
-        </div>
-        <div>
-          <small>Current value</small>
-          <h2>{money(currentTotal)}</h2>
-        </div>
-        <div>
-          <small>Total profit / loss</small>
-          <h2 style={{ color: profit >= 0 ? "#16a36a" : "#e05252" }}>
-            {profit >= 0 ? "+" : ""}{money(profit)}
-          </h2>
-          <small>{percentage.toFixed(2)}% overall return</small>
+          <span className="kicker">GROW YOUR FUTURE</span>
+          <h2>My Investments 📈</h2>
+          <p className="muted">
+            Keep track of your investments in one place.
+          </p>
         </div>
       </div>
 
-      <form className="investment-form" onSubmit={saveInvestment}>
-        <h3>{editing ? "Edit investment" : "＋ Add investment"}</h3>
+      <div className="stats-grid">
+        <div className="stat-card lavender">
+          <span className="stat-label">Total invested</span>
+          <strong>{money(totalInvested)}</strong>
+        </div>
+
+        <div className="stat-card mint">
+          <span className="stat-label">Current value</span>
+          <strong>{money(totalValue)}</strong>
+        </div>
+
+        <div className="stat-card butter">
+          <span className="stat-label">Profit / Loss</span>
+          <strong>{money(profitLoss)}</strong>
+          <small>
+            {profitLoss >= 0 ? "Overall gain" : "Overall loss"}
+          </small>
+        </div>
+      </div>
+
+      <section className="surface form-surface">
+        <span className="kicker">NEW INVESTMENT</span>
+        <h3>Add an investment</h3>
 
         <label>Investment name</label>
         <input
-          placeholder="e.g. Reliance, Nifty 50"
-          value={form.name}
-          onChange={(e) => setForm({...form, name:e.target.value})}
-          required
+          value={name}
+          onChange={e => setName(e.target.value)}
+          placeholder="e.g. Reliance, Gold, Bitcoin"
         />
 
         <label>Investment type</label>
         <select
-          value={form.type}
-          onChange={(e) => setForm({...form, type:e.target.value})}
+          value={type}
+          onChange={e => setType(e.target.value)}
         >
-          {["Stocks", "Mutual Funds", "Gold", "Fixed Deposit",
-            "Crypto", "Bonds", "ETF", "Real Estate", "Other"
-          ].map(type => <option key={type}>{type}</option>)}
+          <option>Stocks</option>
+          <option>Mutual Funds</option>
+          <option>Fixed Deposit</option>
+          <option>Gold</option>
+          <option>Real Estate</option>
+          <option>Recurring Deposit</option>
+          <option>Bonds</option>
+          <option>Other</option>
         </select>
 
         <label>Amount invested (₹)</label>
@@ -138,9 +120,9 @@ export default function Investments({ entries = [], onChange }) {
           type="number"
           min="0.01"
           step="0.01"
-          value={form.invested}
-          onChange={(e) => setForm({...form, invested:e.target.value})}
-          required
+          value={amount}
+          onChange={e => setAmount(e.target.value)}
+          placeholder="Enter invested amount"
         />
 
         <label>Current value (₹)</label>
@@ -148,85 +130,91 @@ export default function Investments({ entries = [], onChange }) {
           type="number"
           min="0"
           step="0.01"
-          value={form.currentValue}
-          onChange={(e) => setForm({...form, currentValue:e.target.value})}
-          required
+          value={currentValue}
+          onChange={e => setCurrentValue(e.target.value)}
+          placeholder="Enter current value"
         />
 
         <label>Investment date</label>
         <input
           type="date"
-          value={form.date}
-          onChange={(e) => setForm({...form, date:e.target.value})}
-          required
+          value={date}
+          onChange={e => setDate(e.target.value)}
         />
 
-        <label>Notes</label>
+        <label>Notes (optional)</label>
         <input
-          placeholder="Optional notes"
-          value={form.note}
-          onChange={(e) => setForm({...form, note:e.target.value})}
+          value={note}
+          onChange={e => setNote(e.target.value)}
+          placeholder="Additional details"
         />
 
-        <button className="button-primary" type="submit">
-          {editing ? "Update investment" : "Save investment ✨"}
+        <button
+          className="button-primary"
+          onClick={addInvestment}
+        >
+          ＋ Add Investment
         </button>
+      </section>
 
-        {editing && (
-          <button type="button" onClick={() => {
-            setEditing(null);
-            setForm(emptyForm);
-          }}>
-            Cancel
-          </button>
-        )}
-      </form>
-
-      <div className="investment-list">
-        <h3>My portfolio</h3>
+      <section className="surface">
+        <div className="surface-head">
+          <div>
+            <span className="kicker">YOUR PORTFOLIO</span>
+            <h3>Investment history</h3>
+          </div>
+        </div>
 
         {entries.length === 0 ? (
-          <p>No investments yet. Add your first investment!</p>
-        ) : entries.map(item => {
-          const gain = Number(item.currentValue) - Number(item.invested);
-          return (
-            <div className="investment-card" key={item.id}>
-              <div className="investment-card-top">
-                <div>
-                  <h3>{item.name}</h3>
-                  <small>{item.type} · {item.date}</small>
+          <p className="muted">
+            No investments added yet. Add your first investment above.
+          </p>
+        ) : (
+          entries.map(item => {
+            const gain =
+              Number(item.currentValue ?? item.amount) -
+              Number(item.amount);
+
+            return (
+              <div className="transaction-row" key={item.id}>
+                <div className="transaction-icon">📈</div>
+
+                <div className="transaction-desc">
+                  <b>{item.name}</b>
+                  <small>
+                    {item.type} · {item.date}
+                    {item.note ? ` · ${item.note}` : ""}
+                  </small>
+                  <small>
+                    Invested: {money(item.amount)}
+                  </small>
                 </div>
-                <strong style={{
-                  color: gain >= 0 ? "#16a36a" : "#e05252"
-                }}>
-                  {gain >= 0 ? "+" : ""}{money(gain)}
-                </strong>
+
+                <div>
+                  <strong>
+                    {money(item.currentValue ?? item.amount)}
+                  </strong>
+                  <small
+                    style={{
+                      display: "block",
+                      color: gain >= 0 ? "green" : "red"
+                    }}
+                  >
+                    {gain >= 0 ? "+" : ""}{money(gain)}
+                  </small>
+                </div>
+
+                <button
+                  className="remove-button"
+                  onClick={() => deleteInvestment(item.id)}
+                >
+                  ×
+                </button>
               </div>
-
-              <div className="investment-values">
-                <span>Invested: {money(item.invested)}</span>
-                <span>Current: {money(item.currentValue)}</span>
-              </div>
-
-              <label>Update current market value (₹)</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={item.currentValue}
-                onChange={(e) => updateValue(item.id, e.target.value)}
-              />
-
-              {item.note && <p>{item.note}</p>}
-
-              <div className="investment-actions">
-                <button onClick={() => editInvestment(item)}>Edit</button>
-                <button onClick={() => deleteInvestment(item.id)}>Delete</button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+            );
+          })
+        )}
+      </section>
+    </div>
   );
 }
