@@ -3,9 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase, supabaseReady } from "./supabase";
 import Investments from "./Investments";
 import AvatarUpload from "./AvatarUpload";
-import MiniCompanion from "./MiniCompanion";
-import MiniAvatar from "./MiniAvatar";
 import MiniBuddy from "./MiniBuddy";
+
 const initial = {
   salary: 0,
   extraIncome: 0,
@@ -16,11 +15,12 @@ const initial = {
   transactions: [],
   savingsEntries: [],
   profile: {
-  name: "",
-  avatar: "",
-  avatarPath: ""
-},
-  notificationSettings: { dailyReminder: true }
+    name: "",
+    avatarPath: ""
+  },
+  notificationSettings: {
+    dailyReminder: true
+  }
 };
 
 const money = (n) =>
@@ -85,6 +85,7 @@ export default function App() {
   const [theme, setTheme] = useState(
     localStorage.getItem("mf-theme") || "light"
   );
+
   const [accent, setAccent] = useState(
     localStorage.getItem("mf-accent") || "#7766ee"
   );
@@ -107,43 +108,60 @@ export default function App() {
   const [dataError, setDataError] = useState("");
   const [saveStatus, setSaveStatus] = useState("idle");
 
-  const update = (key, value) =>
+  const update = (key, value) => {
     setData((d) => ({ ...d, [key]: value }));
+  };
+
+  const updateProfile = (changes) => {
+    setData((d) => ({
+      ...d,
+      profile: {
+        ...d.profile,
+        ...changes
+      }
+    }));
+  };
 
   useEffect(() => {
     const id = setInterval(() => setClock(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
 
+  // SUPABASE AUTHENTICATION
   useEffect(() => {
     if (!supabaseReady) return;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+    supabase.auth.getSession().then(({ data: result }) => {
+      setSession(result.session);
       setAuthReady(true);
     });
 
     const {
       data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+    });
 
     return () => subscription.unsubscribe();
   }, []);
 
+  // THEME
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.setProperty("--accent", accent);
+
     localStorage.setItem("mf-theme", theme);
     localStorage.setItem("mf-accent", accent);
   }, [theme, accent]);
 
+  // SERVICE WORKER
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
 
-  // Load the signed-in user's saved finance data.
+  // LOAD USER FINANCE DATA
   useEffect(() => {
     if (!session?.user) {
       setData(initial);
@@ -177,20 +195,30 @@ export default function App() {
       }
 
       if (row?.data && typeof row.data === "object") {
+        const savedProfile = row.data.profile || {};
+
         setData({
           ...initial,
           ...row.data,
+
           investments: row.data.investments || [],
           transactions: row.data.transactions || [],
           savingsEntries: row.data.savingsEntries || [],
           categories: row.data.categories || initial.categories,
+
           profile: {
             ...initial.profile,
-            ...(row.data.profile || {})
+            ...savedProfile,
+
+            // Support older avatar property names.
+            avatarPath:
+              savedProfile.avatarPath ||
+              savedProfile.avatar ||
+              ""
           }
         });
 
-        setProfileName(row.data.profile?.name || "");
+        setProfileName(savedProfile.name || "");
       } else {
         setData({
           ...initial,
@@ -219,7 +247,7 @@ export default function App() {
     };
   }, [session?.user?.id]);
 
-  // Automatically save changes to Supabase.
+  // AUTOMATIC CLOUD SAVE
   useEffect(() => {
     if (!session?.user || !dataLoaded || dataError) return;
 
@@ -249,6 +277,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [data, dataLoaded, dataError, session?.user?.id]);
 
+  // FINANCE CALCULATIONS
   const now = new Date(clock);
   const year = now.getFullYear();
   const today = localDateKey(now);
@@ -259,16 +288,17 @@ export default function App() {
 
   const monthTx = allTx.filter((t) => sameMonth(t.date, now));
   const yearTx = allTx.filter((t) => sameYear(t.date, year));
+
   const todayTx = allTx.filter(
     (t) => localDateKey(new Date(t.date)) === today
   );
 
-  const monthSavings = allSavings.filter((s) =>
-    sameMonth(s.date, now)
+  const monthSavings = allSavings.filter(
+    (s) => sameMonth(s.date, now)
   );
 
-  const yearSavings = allSavings.filter((s) =>
-    sameYear(s.date, year)
+  const yearSavings = allSavings.filter(
+    (s) => sameYear(s.date, year)
   );
 
   const todaySavings = allSavings.filter(
@@ -289,8 +319,6 @@ export default function App() {
   const todaySaved = sum(todaySavings);
   const yearSpent = sum(yearTx);
 
-  // Investment portfolio calculations.
-  // These property names must match your Investments.jsx records.
   const totalInvested = allInvestments.reduce(
     (total, item) =>
       total +
@@ -306,11 +334,7 @@ export default function App() {
   const currentPortfolioValue = allInvestments.reduce(
     (total, item) =>
       total +
-      Number(
-        item.currentValue ??
-        item.current_value ??
-        0
-      ),
+      Number(item.currentValue ?? item.current_value ?? 0),
     0
   );
 
@@ -335,7 +359,6 @@ export default function App() {
     now.getDate() +
     1;
 
-  // Unused money carries forward through the remaining month.
   const daily = Math.max(
     0,
     remaining / Math.max(1, daysLeft)
@@ -343,9 +366,8 @@ export default function App() {
 
   const carryBalance = Math.max(0, remaining - daily);
 
-  const pct = budget > 0
-    ? Math.min(150, (spent / budget) * 100)
-    : 0;
+  const pct =
+    budget > 0 ? Math.min(150, (spent / budget) * 100) : 0;
 
   const totals = useMemo(
     () =>
@@ -357,11 +379,15 @@ export default function App() {
     [data.transactions, clock]
   );
 
+  // HELPERS
+  const go = (p) => setPage(p);
+
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 2600);
   };
 
+  // ADD SAVINGS
   const addSaving = () => {
     if (!(Number(savingAmount) > 0)) {
       return notify("Enter a valid savings amount.");
@@ -383,6 +409,7 @@ export default function App() {
     notify("Savings deposit recorded ✨");
   };
 
+  // ADD EXPENSE
   const addExpense = () => {
     if (!Number(amount) || Number(amount) <= 0) {
       return notify("Enter a valid amount first.");
@@ -406,12 +433,14 @@ export default function App() {
     setPage("Overview");
   };
 
-  const deleteExpense = (id) =>
+  const deleteExpense = (id) => {
     update(
       "transactions",
       allTx.filter((t) => t.id !== id)
     );
+  };
 
+  // AUTHENTICATION
   const authSubmit = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -450,6 +479,7 @@ export default function App() {
     setPage("Overview");
   };
 
+  // PUSH NOTIFICATIONS
   const enablePush = async () => {
     try {
       if (
@@ -480,22 +510,20 @@ export default function App() {
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: Uint8Array.from(
-          atob(
-            publicKey.replace(/-/g, "+").replace(/_/g, "/")
-          ),
+          atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")),
           (c) => c.charCodeAt(0)
         )
       });
 
       const {
-        data: { session }
+        data: { session: currentSession }
       } = await supabase.auth.getSession();
 
       const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`
+          Authorization: `Bearer ${currentSession.access_token}`
         },
         body: JSON.stringify({ subscription: sub })
       });
@@ -518,6 +546,7 @@ export default function App() {
     }
   };
 
+  // SUPABASE SETUP SCREEN
   if (!supabaseReady) {
     return (
       <div className="setup-screen">
@@ -534,10 +563,7 @@ export default function App() {
           <ol>
             <li>Create a free Supabase project.</li>
             <li>Run supabase/schema.sql in SQL Editor.</li>
-            <li>
-              Add VITE_SUPABASE_URL and
-              VITE_SUPABASE_ANON_KEY in Vercel.
-            </li>
+            <li>Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.</li>
             <li>Redeploy this project.</li>
           </ol>
           <a
@@ -562,6 +588,7 @@ export default function App() {
     );
   }
 
+  // LOGIN / SIGNUP
   if (!session) {
     return (
       <div className="auth-screen">
@@ -666,6 +693,7 @@ export default function App() {
     );
   }
 
+  // WAIT FOR USER DATA
   if (session && !dataLoaded) {
     return (
       <div className="setup-screen">
@@ -680,6 +708,7 @@ export default function App() {
             {dataError ||
               "Please wait while we retrieve your saved finance data."}
           </p>
+
           {dataError && (
             <button
               className="button-primary"
@@ -693,8 +722,6 @@ export default function App() {
     );
   }
 
-  const go = (p) => setPage(p);
-
   const pageTitle =
     page === "Overview"
       ? "Your money, in a happy place"
@@ -702,11 +729,8 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <MiniAvatar
-  supabase={supabase}
-  avatarPath={data.profile.avatar}
-  name={data.profile.name || "Friend"}
-/>
+
+      {/* SIDEBAR */}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">✦</span>
@@ -714,13 +738,6 @@ export default function App() {
             MyFinance
             <small>YOUR MONEY COMPANION</small>
           </span>
-          <MiniCompanion
-  supabase={supabase}
-  avatarPath={data.profile.avatar}
-  name={data.profile.name || "Friend"}
-  dailyBudget={daily}
-  spentToday={todaySpent}
-/>
         </div>
 
         <div className="nav-label">WORKSPACE</div>
@@ -729,9 +746,7 @@ export default function App() {
           {nav.map(([name, icon]) => (
             <button
               key={name}
-              className={`nav-link ${
-                page === name ? "selected" : ""
-              }`}
+              className={`nav-link ${page === name ? "selected" : ""}`}
               onClick={() => go(name)}
             >
               <span>{icon}</span>
@@ -764,7 +779,9 @@ export default function App() {
         </button>
       </aside>
 
+      {/* MAIN CONTENT */}
       <main className="main-area">
+
         <header className="topbar">
           <div>
             <p className="date-line">
@@ -796,7 +813,7 @@ export default function App() {
             </button>
 
             <button
-              className="avatar small"
+              className="small"
               onClick={() => go("Profile")}
             >
               {(data.profile.name || session.user.email || "M")
@@ -824,22 +841,26 @@ export default function App() {
           </div>
         )}
 
-        {/* DASHBOARD */}
+        {/* OVERVIEW */}
         {page === "Overview" && (
           <div className="page-enter">
+
             <section className="hero">
               <div className="hero-copy">
                 <span className="pill">
                   ✦ YOUR MONTHLY MOMENTUM
                 </span>
+
                 <h2>
                   Hey {data.profile.name?.split(" ")[0] || "there"},
                   {" "}you're making progress!
                 </h2>
+
                 <p>
                   A clearer picture today makes a brighter
                   tomorrow. Here's your money snapshot.
                 </p>
+
                 <button
                   onClick={() => go("Reports")}
                   className="hero-link"
@@ -862,6 +883,7 @@ export default function App() {
                 <span className="kicker">THE BIG PICTURE</span>
                 <h3>Your monthly snapshot</h3>
               </div>
+
               <span className="month-tag">
                 ● {now.toLocaleDateString("en-IN", {
                   month: "long",
@@ -907,15 +929,12 @@ export default function App() {
                 onClick={() => go("Reports")}
               />
 
-              {/* NEW INVESTMENT CARD */}
               <Stat
                 label="Investment value"
                 value={money(currentPortfolioValue)}
                 icon="📈"
                 tone="mint"
-                sub={`Invested ${money(totalInvested)} · ${
-                  investmentProfitLoss >= 0 ? "+" : ""
-                }${money(investmentProfitLoss)} P/L`}
+                sub={`Invested ${money(totalInvested)} · ${investmentProfitLoss >= 0 ? "+" : ""}${money(investmentProfitLoss)} P/L`}
                 onClick={() => go("Investments")}
               />
             </section>
@@ -951,9 +970,7 @@ export default function App() {
                 <div className="bar-track">
                   <div
                     className="bar-fill"
-                    style={{
-                      width: `${Math.min(100, pct)}%`
-                    }}
+                    style={{ width: `${Math.min(100, pct)}%` }}
                   />
                 </div>
 
@@ -994,10 +1011,7 @@ export default function App() {
                     style={{
                       "--progress": `${
                         income
-                          ? Math.min(
-                              100,
-                              Number(data.savingsGoal) / income * 100
-                            )
+                          ? Math.min(100, Number(data.savingsGoal) / income * 100)
                           : 0
                       }%`
                     }}
@@ -1005,9 +1019,7 @@ export default function App() {
                     <div>
                       <b>
                         {income
-                          ? Math.round(
-                              Number(data.savingsGoal) / income * 100
-                            )
+                          ? Math.round(Number(data.savingsGoal) / income * 100)
                           : 0}%
                       </b>
                       <small>of income</small>
@@ -1062,6 +1074,7 @@ export default function App() {
                   <span className="kicker">SPENDING PATTERNS</span>
                   <h3>Where your money goes</h3>
                 </div>
+
                 <button
                   className="text-action"
                   onClick={() => go("Reports")}
@@ -1081,12 +1094,11 @@ export default function App() {
                   .map(([name, val], i) => (
                     <div className="category-line" key={name}>
                       <div>
-                        <span>
-                          {["🍓", "🚲", "🛍️", "🏡", "🌼"][i % 5]}
-                        </span>
+                        <span>{["🍓", "🚲", "🛍️", "🏡", "🌼"][i % 5]}</span>
                         <b>{name}</b>
                         <strong>{money(val)}</strong>
                       </div>
+
                       <div className="bar-track">
                         <div
                           className="bar-fill"
@@ -1138,9 +1150,7 @@ export default function App() {
               ))}
             </select>
 
-            <label>
-              What was it for? <small>Optional</small>
-            </label>
+            <label>What was it for? <small>Optional</small></label>
             <input
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -1161,6 +1171,7 @@ export default function App() {
                 <span className="kicker">YOUR MONEY TRAIL</span>
                 <h3>Recent transactions</h3>
               </div>
+
               <button
                 className="button-primary compact"
                 onClick={() => go("Add Expense")}
@@ -1177,6 +1188,7 @@ export default function App() {
               allTx.map((t) => (
                 <div className="transaction-row" key={t.id}>
                   <div className="transaction-icon">↘</div>
+
                   <div className="transaction-desc">
                     <b>{t.category}</b>
                     <small>
@@ -1190,7 +1202,9 @@ export default function App() {
                       })}
                     </small>
                   </div>
+
                   <strong>-{money(t.amount)}</strong>
+
                   <button
                     className="remove-button"
                     onClick={() => deleteExpense(t.id)}
@@ -1203,7 +1217,7 @@ export default function App() {
           </section>
         )}
 
-        {/* SAVINGS */}
+        {/* SAVINGS GOALS */}
         {page === "Savings Goals" && (
           <section className="surface form-surface page-enter">
             <span className="kicker">MAKE SPACE FOR YOUR DREAMS</span>
@@ -1310,13 +1324,16 @@ export default function App() {
               allSavings.map((s) => (
                 <div className="transaction-row" key={s.id}>
                   <div className="transaction-icon">✧</div>
+
                   <div className="transaction-desc">
                     <b>{s.note || "Savings deposit"}</b>
                     <small>
                       {new Date(s.date).toLocaleString("en-IN")}
                     </small>
                   </div>
+
                   <strong>+{money(s.amount)}</strong>
+
                   <button
                     className="remove-button"
                     onClick={() =>
@@ -1400,6 +1417,7 @@ export default function App() {
                 sub={`${todayTx.length} transactions`}
                 onClick={() => go("Transactions")}
               />
+
               <Stat
                 label="Month spent"
                 value={money(spent)}
@@ -1408,6 +1426,7 @@ export default function App() {
                 sub="Current calendar month"
                 onClick={() => go("Transactions")}
               />
+
               <Stat
                 label="Year spent"
                 value={money(yearSpent)}
@@ -1416,6 +1435,7 @@ export default function App() {
                 sub={`Jan–Dec ${year}`}
                 onClick={() => go("Transactions")}
               />
+
               <Stat
                 label="Year savings"
                 value={money(yearlySavings)}
@@ -1435,6 +1455,7 @@ export default function App() {
                 sub="Deposits today"
                 onClick={() => go("Savings Goals")}
               />
+
               <Stat
                 label="Monthly savings"
                 value={money(monthlySavings)}
@@ -1443,6 +1464,7 @@ export default function App() {
                 sub="Deposits this month"
                 onClick={() => go("Savings Goals")}
               />
+
               <Stat
                 label="All-time savings"
                 value={money(totalSavings)}
@@ -1451,6 +1473,7 @@ export default function App() {
                 sub="All recorded deposits"
                 onClick={() => go("Savings Goals")}
               />
+
               <Stat
                 label="Investment value"
                 value={money(currentPortfolioValue)}
@@ -1478,18 +1501,15 @@ export default function App() {
                         <b>{name}</b>
                         <strong>
                           {money(val)} ·{" "}
-                          {spent
-                            ? Math.round(val / spent * 100)
-                            : 0}%
+                          {spent ? Math.round(val / spent * 100) : 0}%
                         </strong>
                       </div>
+
                       <div className="bar-track">
                         <div
                           className="bar-fill"
                           style={{
-                            width: `${
-                              spent ? val / spent * 100 : 0
-                            }%`
+                            width: `${spent ? val / spent * 100 : 0}%`
                           }}
                         />
                       </div>
@@ -1505,18 +1525,12 @@ export default function App() {
               {Array.from({ length: 12 }, (_, i) => {
                 const monthExpenses = allTx.filter((t) => {
                   const d = new Date(t.date);
-                  return (
-                    d.getFullYear() === year &&
-                    d.getMonth() === i
-                  );
+                  return d.getFullYear() === year && d.getMonth() === i;
                 });
 
                 const monthDeposits = allSavings.filter((t) => {
                   const d = new Date(t.date);
-                  return (
-                    d.getFullYear() === year &&
-                    d.getMonth() === i
-                  );
+                  return d.getFullYear() === year && d.getMonth() === i;
                 });
 
                 return (
@@ -1538,102 +1552,59 @@ export default function App() {
 
         {/* PROFILE */}
         {page === "Profile" && (
-  <section className="surface form-surface page-enter">
-    <span className="kicker">THIS IS YOUR SPACE</span>
+          <section className="surface form-surface page-enter">
+            <span className="kicker">THIS IS YOUR SPACE</span>
+            <h2>Your profile</h2>
 
-    <h2>Your profile</h2>
-    <AvatarUpload
-  supabase={supabase}
-  userId={session.user.id}
-  currentPath={data.profile.avatar || ""}
-  onUploaded={(path) =>
-    update("profile", {
-      ...data.profile,
-      avatar: path
-    })
-  }
-  onRemoved={() =>
-    update("profile", {
-      ...data.profile,
-      avatar: ""
-    })
-  }
-/>
+            <div className="profile-preview">
+              <div className="avatar large">
+                {(data.profile.name || session.user.email || "M")
+                  .slice(0, 1)
+                  .toUpperCase()}
+              </div>
 
-    <div className="profile-preview">
-      <div className="avatar large">
-        {(data.profile.name || session.user.email || "M")
-          .slice(0, 1)
-          .toUpperCase()}
-      </div>
-      <AvatarUpload
-  supabase={supabase}
-  userId={session.user.id}
-  currentPath={data.profile.avatarPath}
-  onUploaded={(path) =>
-    update("profile", {
-      ...data.profile,
-      avatarPath: path
-    })
-  }
-  onRemoved={() =>
-    update("profile", {
-      ...data.profile,
-      avatarPath: ""
-    })
-  }
-/>
-      <div>
-        <b>{data.profile.name || "Your name"}</b>
-        <small>{session.user.email}</small>
-      </div>
-    </div>
+              <div>
+                <b>{data.profile.name || "Your name"}</b>
+                <small>{session.user.email}</small>
+              </div>
+            </div>
 
-    <label>Display name</label>
+            <label>Display name</label>
+            <input
+              value={data.profile.name || ""}
+              onChange={(e) =>
+                updateProfile({ name: e.target.value })
+              }
+              placeholder="Your name"
+            />
 
-    <input
-      value={data.profile.name || ""}
-      onChange={(e) =>
-        update("profile", {
-          ...data.profile,
-          name: e.target.value
-        })
-      }
-      placeholder="Your name"
-    />
+            <div className="saving-entry-box">
+              <AvatarUpload
+                supabase={supabase}
+                userId={session.user.id}
+                currentPath={data.profile.avatarPath || ""}
+                onUploaded={(path) =>
+                  updateProfile({ avatarPath: path })
+                }
+                onRemoved={() =>
+                  updateProfile({ avatarPath: "" })
+                }
+              />
+            </div>
 
-    <div className="saving-entry-box">
-      <AvatarUpload
-        supabase={supabase}
-        userId={session.user.id}
-        currentPath={data.profile.avatar || ""}
-        onUploaded={async (path) => {
-          update("profile", {
-            ...data.profile,
-            avatar: path
-          });
-        }}
-        onRemoved={() => {
-          update("profile", {
-            ...data.profile,
-            avatar: ""
-          });
-        }}
-      />
-    </div>
+            <p className="muted">
+              Signed in securely with your personal account.
+            </p>
 
-    <p className="muted">
-      Signed in securely with your personal account.
-    </p>
+            <button
+              className="button-secondary"
+              onClick={signOut}
+            >
+              Sign out
+            </button>
+          </section>
+        )}
 
-    <button
-      className="button-secondary"
-      onClick={signOut}
-    >
-      Sign out
-    </button>
-  </section>
-)}
         {/* SETTINGS */}
         {page === "Settings" && (
           <section className="surface form-surface page-enter">
@@ -1644,21 +1615,14 @@ export default function App() {
 
             <div className="choice-row">
               <button
-                className={
-                  theme === "light"
-                    ? "choice active-choice"
-                    : "choice"
-                }
+                className={theme === "light" ? "choice active-choice" : "choice"}
                 onClick={() => setTheme("light")}
               >
                 ☀ Light
               </button>
+
               <button
-                className={
-                  theme === "dark"
-                    ? "choice active-choice"
-                    : "choice"
-                }
+                className={theme === "dark" ? "choice active-choice" : "choice"}
                 onClick={() => setTheme("dark")}
               >
                 ☾ Dark
@@ -1680,9 +1644,7 @@ export default function App() {
                   aria-label={`Set accent ${c}`}
                   key={c}
                   style={{ background: c }}
-                  className={
-                    accent === c ? "swatch chosen" : "swatch"
-                  }
+                  className={accent === c ? "swatch chosen" : "swatch"}
                   onClick={() => setAccent(c)}
                 />
               ))}
@@ -1697,6 +1659,7 @@ export default function App() {
                   Get reminders and monthly budget alerts.
                 </small>
               </div>
+
               <button
                 className="button-primary compact"
                 onClick={enablePush}
@@ -1719,15 +1682,13 @@ export default function App() {
                 onChange={(e) => setNewCategory(e.target.value)}
                 placeholder="Add a category"
               />
+
               <button
                 className="button-primary compact"
                 onClick={() => {
                   const v = newCategory.trim();
 
-                  if (
-                    v &&
-                    !(data.categories || []).includes(v)
-                  ) {
+                  if (v && !(data.categories || []).includes(v)) {
                     update("categories", [
                       ...(data.categories || []),
                       v
@@ -1768,14 +1729,15 @@ export default function App() {
           Made for mindful money moments <span>✦</span>
         </footer>
       </main>
-        <MiniBuddy
-  supabase={supabase}
-  avatarPath={data.profile.avatarPath}
-  name={data.profile.name || "Buddy"}
-/>
+
+      {/* ONE FLOATING MINIATURE BUDDY */}
+      <MiniBuddy
+        supabase={supabase}
+        avatarPath={data.profile.avatarPath || ""}
+        name={data.profile.name || "Buddy"}
+      />
+
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }
-
-<footer>Made for mindful money moments <span>✦</span></footer>
