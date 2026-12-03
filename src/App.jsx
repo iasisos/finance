@@ -16,7 +16,7 @@ const initial = {
   notificationSettings: { dailyReminder: true }
 };
 
-const money = n =>
+const money = (n) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -100,6 +100,9 @@ export default function App() {
   const [dataError, setDataError] = useState("");
   const [saveStatus, setSaveStatus] = useState("idle");
 
+  const update = (key, value) =>
+    setData((d) => ({ ...d, [key]: value }));
+
   useEffect(() => {
     const id = setInterval(() => setClock(Date.now()), 30000);
     return () => clearInterval(id);
@@ -115,9 +118,7 @@ export default function App() {
 
     const {
       data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-    });
+    } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
 
     return () => subscription.unsubscribe();
   }, []);
@@ -135,7 +136,7 @@ export default function App() {
     }
   }, []);
 
-  // Load saved user data from Supabase
+  // Load the signed-in user's saved finance data.
   useEffect(() => {
     if (!session?.user) {
       setData(initial);
@@ -172,11 +173,14 @@ export default function App() {
         setData({
           ...initial,
           ...row.data,
+          investments: row.data.investments || [],
+          transactions: row.data.transactions || [],
+          savingsEntries: row.data.savingsEntries || [],
+          categories: row.data.categories || initial.categories,
           profile: {
             ...initial.profile,
             ...(row.data.profile || {})
-          },
-          investments: row.data.investments || []
+          }
         });
 
         setProfileName(row.data.profile?.name || "");
@@ -194,7 +198,7 @@ export default function App() {
       setSaveStatus(row ? "saved" : "pending");
     };
 
-    loadFinanceData().catch(error => {
+    loadFinanceData().catch((error) => {
       if (!active) return;
 
       setDataError(
@@ -208,7 +212,7 @@ export default function App() {
     };
   }, [session?.user?.id]);
 
-  // Automatically save changes to Supabase
+  // Automatically save changes to Supabase.
   useEffect(() => {
     if (!session?.user || !dataLoaded || dataError) return;
 
@@ -238,61 +242,82 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [data, dataLoaded, dataError, session?.user?.id]);
 
-  const update = (key, value) =>
-    setData(d => ({ ...d, [key]: value }));
-
   const now = new Date(clock);
   const year = now.getFullYear();
   const today = localDateKey(now);
 
   const allTx = data.transactions || [];
   const allSavings = data.savingsEntries || [];
+  const allInvestments = data.investments || [];
 
-  const monthTx = allTx.filter(t => sameMonth(t.date, now));
-  const yearTx = allTx.filter(t => sameYear(t.date, year));
+  const monthTx = allTx.filter((t) => sameMonth(t.date, now));
+  const yearTx = allTx.filter((t) => sameYear(t.date, year));
   const todayTx = allTx.filter(
-    t => localDateKey(new Date(t.date)) === today
+    (t) => localDateKey(new Date(t.date)) === today
   );
 
-  const monthSavings = allSavings.filter(s => sameMonth(s.date, now));
-  const yearSavings = allSavings.filter(s => sameYear(s.date, year));
+  const monthSavings = allSavings.filter((s) =>
+    sameMonth(s.date, now)
+  );
+
+  const yearSavings = allSavings.filter((s) =>
+    sameYear(s.date, year)
+  );
+
   const todaySavings = allSavings.filter(
-    s => localDateKey(new Date(s.date)) === today
+    (s) => localDateKey(new Date(s.date)) === today
   );
 
-  const sum = items =>
-    items.reduce((total, item) => total + Number(item.amount || 0), 0);
+  const sum = (items) =>
+    items.reduce(
+      (total, item) => total + Number(item.amount || 0),
+      0
+    );
 
   const spent = sum(monthTx);
   const todaySpent = sum(todayTx);
   const monthlySavings = sum(monthSavings);
   const yearlySavings = sum(yearSavings);
   const totalSavings = sum(allSavings);
-  // Investment portfolio summary
-const allInvestments = data.investments || [];
-
-const totalInvested = allInvestments.reduce(
-  (total, item) =>
-    total + Number(item.investedAmount ?? item.invested ?? item.amount ?? 0),
-  0
-);
-
-const currentPortfolioValue = allInvestments.reduce(
-  (total, item) =>
-    total + Number(item.currentValue ?? item.current_value ?? 0),
-  0
-);
-
-const investmentProfitLoss = currentPortfolioValue - totalInvested;
   const todaySaved = sum(todaySavings);
   const yearSpent = sum(yearTx);
 
+  // Investment portfolio calculations.
+  // These property names must match your Investments.jsx records.
+  const totalInvested = allInvestments.reduce(
+    (total, item) =>
+      total +
+      Number(
+        item.investedAmount ??
+        item.invested ??
+        item.amount ??
+        0
+      ),
+    0
+  );
+
+  const currentPortfolioValue = allInvestments.reduce(
+    (total, item) =>
+      total +
+      Number(
+        item.currentValue ??
+        item.current_value ??
+        0
+      ),
+    0
+  );
+
+  const investmentProfitLoss =
+    currentPortfolioValue - totalInvested;
+
   const income =
-    Number(data.salary || 0) + Number(data.extraIncome || 0);
+    Number(data.salary || 0) +
+    Number(data.extraIncome || 0);
 
   const budget = Math.max(
     0,
-    income - Number(data.savingsGoal || 0) -
+    income -
+      Number(data.savingsGoal || 0) -
       Number(data.fixedExpenses || 0)
   );
 
@@ -300,13 +325,20 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
 
   const daysLeft =
     new Date(year, now.getMonth() + 1, 0).getDate() -
-    now.getDate() + 1;
+    now.getDate() +
+    1;
 
-  // Unused money remains in the monthly pool.
-  const daily = Math.max(0, remaining / Math.max(1, daysLeft));
+  // Unused money carries forward through the remaining month.
+  const daily = Math.max(
+    0,
+    remaining / Math.max(1, daysLeft)
+  );
+
   const carryBalance = Math.max(0, remaining - daily);
 
-  const pct = budget > 0 ? Math.min(150, spent / budget * 100) : 0;
+  const pct = budget > 0
+    ? Math.min(150, (spent / budget) * 100)
+    : 0;
 
   const totals = useMemo(
     () =>
@@ -318,7 +350,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
     [data.transactions, clock]
   );
 
-  const notify = msg => {
+  const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 2600);
   };
@@ -367,10 +399,13 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
     setPage("Overview");
   };
 
-  const deleteExpense = id =>
-    update("transactions", allTx.filter(t => t.id !== id));
+  const deleteExpense = (id) =>
+    update(
+      "transactions",
+      allTx.filter((t) => t.id !== id)
+    );
 
-  const authSubmit = async e => {
+  const authSubmit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setAuthError("");
@@ -380,7 +415,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
         ? await supabase.auth.signUp({
             email,
             password,
-            options: { data: { name: profileName } }
+            options: {
+              data: { name: profileName }
+            }
           })
         : await supabase.auth.signInWithPassword({
             email,
@@ -391,7 +428,10 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
 
     if (result.error) {
       setAuthError(result.error.message);
-    } else if (authMode === "signup" && !result.data.session) {
+    } else if (
+      authMode === "signup" &&
+      !result.data.session
+    ) {
       setAuthError(
         "Check your email to confirm your account, then sign in."
       );
@@ -405,14 +445,21 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
 
   const enablePush = async () => {
     try {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        return notify("Push notifications are not supported.");
+      if (
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        return notify(
+          "Push notifications are not supported by this browser."
+        );
       }
 
       const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
       if (!publicKey) {
-        return notify("Add VITE_VAPID_PUBLIC_KEY in Vercel first.");
+        return notify(
+          "Add VITE_VAPID_PUBLIC_KEY in Vercel environment variables first."
+        );
       }
 
       const permission = await Notification.requestPermission();
@@ -426,12 +473,16 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: Uint8Array.from(
-          atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")),
-          c => c.charCodeAt(0)
+          atob(
+            publicKey.replace(/-/g, "+").replace(/_/g, "/")
+          ),
+          (c) => c.charCodeAt(0)
         )
       });
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session }
+      } = await supabase.auth.getSession();
 
       const response = await fetch("/api/subscribe", {
         method: "POST",
@@ -444,7 +495,8 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
 
       if (!response.ok) {
         throw new Error(
-          (await response.json()).error || "Could not save subscription"
+          (await response.json()).error ||
+          "Could not save subscription"
         );
       }
 
@@ -466,12 +518,20 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           <div className="brand-mark">✦</div>
           <p className="kicker">A FRESH START FOR YOUR FINANCES</p>
           <h1>Let's connect your money space.</h1>
-          <p>Connect your Supabase project to continue.</p>
+          <p>
+            Authentication and private cloud profiles need a
+            Supabase project. Follow the setup guide included
+            in this project, then add the two public Supabase
+            variables in Vercel.
+          </p>
           <ol>
-            <li>Create a Supabase project.</li>
+            <li>Create a free Supabase project.</li>
             <li>Run supabase/schema.sql in SQL Editor.</li>
-            <li>Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.</li>
-            <li>Redeploy the project.</li>
+            <li>
+              Add VITE_SUPABASE_URL and
+              VITE_SUPABASE_ANON_KEY in Vercel.
+            </li>
+            <li>Redeploy this project.</li>
           </ol>
           <a
             className="button-primary"
@@ -515,7 +575,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </div>
 
           <p className="kicker">
-            {authMode === "signup" ? "YOUR OWN MONEY SPACE" : "WELCOME BACK"}
+            {authMode === "signup"
+              ? "YOUR OWN MONEY SPACE"
+              : "WELCOME BACK"}
           </p>
 
           <h1>
@@ -536,7 +598,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               <input
                 required
                 value={profileName}
-                onChange={e => setProfileName(e.target.value)}
+                onChange={(e) => setProfileName(e.target.value)}
                 placeholder="How should we call you?"
               />
             </>
@@ -547,7 +609,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             type="email"
             required
             value={email}
-            onChange={e => setEmail(e.target.value)}
+            onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
 
@@ -557,7 +619,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             minLength="8"
             required
             value={password}
-            onChange={e => setPassword(e.target.value)}
+            onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 8 characters"
           />
 
@@ -624,10 +686,12 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
     );
   }
 
-  const go = p => setPage(p);
+  const go = (p) => setPage(p);
 
   const pageTitle =
-    page === "Overview" ? "Your money, in a happy place" : page;
+    page === "Overview"
+      ? "Your money, in a happy place"
+      : page;
 
   return (
     <div className="app-shell">
@@ -646,7 +710,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           {nav.map(([name, icon]) => (
             <button
               key={name}
-              className={`nav-link ${page === name ? "selected" : ""}`}
+              className={`nav-link ${
+                page === name ? "selected" : ""
+              }`}
               onClick={() => go(name)}
             >
               <span>{icon}</span>
@@ -662,7 +728,10 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           <p>Every mindful choice moves you forward.</p>
         </div>
 
-        <button className="user-mini" onClick={() => go("Profile")}>
+        <button
+          className="user-mini"
+          onClick={() => go("Profile")}
+        >
           <div className="avatar">
             {(data.profile.name || session.user.email || "M")
               .slice(0, 1)
@@ -700,7 +769,10 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               {theme === "light" ? "☾" : "☀"}
             </button>
 
-            <button className="add-top" onClick={() => go("Add Expense")}>
+            <button
+              className="add-top"
+              onClick={() => go("Add Expense")}
+            >
               ＋ <span>Add expense</span>
             </button>
 
@@ -715,7 +787,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </div>
         </header>
 
-        <div className="cloud-save-status" role="status" aria-live="polite">
+        <div className="cloud-save-status" role="status">
           {saveStatus === "loading" && "Loading saved data…"}
           {saveStatus === "saving" && "Saving changes…"}
           {saveStatus === "saved" && "✓ All changes saved"}
@@ -733,18 +805,21 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </div>
         )}
 
+        {/* DASHBOARD */}
         {page === "Overview" && (
           <div className="page-enter">
             <section className="hero">
               <div className="hero-copy">
-                <span className="pill">✦ YOUR MONTHLY MOMENTUM</span>
+                <span className="pill">
+                  ✦ YOUR MONTHLY MOMENTUM
+                </span>
                 <h2>
                   Hey {data.profile.name?.split(" ")[0] || "there"},
-                  you're making progress!
+                  {" "}you're making progress!
                 </h2>
                 <p>
-                  A clearer picture today makes a brighter tomorrow.
-                  Here's your money snapshot.
+                  A clearer picture today makes a brighter
+                  tomorrow. Here's your money snapshot.
                 </p>
                 <button
                   onClick={() => go("Reports")}
@@ -753,6 +828,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                   Explore your report <span>→</span>
                 </button>
               </div>
+
               <div className="hero-art">
                 <div className="sun"></div>
                 <div className="plant">✿</div>
@@ -776,18 +852,53 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             </div>
 
             <section className="stats-grid">
-              <Stat label="Today spent" value={money(todaySpent)}
-                icon="☀" tone="peach" sub="Today's expenses"
-                onClick={() => go("Transactions")} />
-              <Stat label="Monthly spend" value={money(spent)}
-                icon="↘" tone="lavender" sub="Current month"
-                onClick={() => go("Transactions")} />
-              <Stat label="Monthly savings" value={money(monthlySavings)}
-                icon="✧" tone="mint" sub="Deposits this month"
-                onClick={() => go("Savings Goals")} />
-              <Stat label="Yearly savings" value={money(yearlySavings)}
-                icon="▥" tone="butter" sub={`Jan–Dec ${year}`}
-                onClick={() => go("Reports")} />
+              <Stat
+                label="Today spent"
+                value={money(todaySpent)}
+                icon="☀"
+                tone="peach"
+                sub="Today's expenses"
+                onClick={() => go("Transactions")}
+              />
+
+              <Stat
+                label="Monthly spend"
+                value={money(spent)}
+                icon="↘"
+                tone="lavender"
+                sub="Current month"
+                onClick={() => go("Transactions")}
+              />
+
+              <Stat
+                label="Monthly savings"
+                value={money(monthlySavings)}
+                icon="✧"
+                tone="mint"
+                sub="Deposits this month"
+                onClick={() => go("Savings Goals")}
+              />
+
+              <Stat
+                label="Yearly savings"
+                value={money(yearlySavings)}
+                icon="▥"
+                tone="butter"
+                sub={`Jan–Dec ${year}`}
+                onClick={() => go("Reports")}
+              />
+
+              {/* NEW INVESTMENT CARD */}
+              <Stat
+                label="Investment value"
+                value={money(currentPortfolioValue)}
+                icon="📈"
+                tone="mint"
+                sub={`Invested ${money(totalInvested)} · ${
+                  investmentProfitLoss >= 0 ? "+" : ""
+                }${money(investmentProfitLoss)} P/L`}
+                onClick={() => go("Investments")}
+              />
             </section>
 
             <section className="content-grid">
@@ -803,9 +914,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                 <div className="daily-amount">{money(daily)}</div>
 
                 <p className="muted">
-                  Your daily comfort zone is recalculated from the
-                  remaining monthly budget. Unused money carries
-                  forward to the next day until month-end.
+                  Your daily comfort zone is recalculated from
+                  the remaining monthly budget. Unused money
+                  carries forward to the next day until month-end.
                 </p>
 
                 <div className="carry-line">
@@ -821,7 +932,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                 <div className="bar-track">
                   <div
                     className="bar-fill"
-                    style={{ width: `${Math.min(100, pct)}%` }}
+                    style={{
+                      width: `${Math.min(100, pct)}%`
+                    }}
                   />
                 </div>
 
@@ -848,7 +961,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               <div className="surface savings-card">
                 <div className="surface-head">
                   <div>
-                    <span className="kicker">FUTURE YOU SAYS THANKS</span>
+                    <span className="kicker">
+                      FUTURE YOU SAYS THANKS
+                    </span>
                     <h3>Savings journey</h3>
                   </div>
                   <span className="emoji-bubble">🌷</span>
@@ -860,7 +975,10 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                     style={{
                       "--progress": `${
                         income
-                          ? Math.min(100, Number(data.savingsGoal) / income * 100)
+                          ? Math.min(
+                              100,
+                              Number(data.savingsGoal) / income * 100
+                            )
                           : 0
                       }%`
                     }}
@@ -868,7 +986,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                     <div>
                       <b>
                         {income
-                          ? Math.round(Number(data.savingsGoal) / income * 100)
+                          ? Math.round(
+                              Number(data.savingsGoal) / income * 100
+                            )
                           : 0}%
                       </b>
                       <small>of income</small>
@@ -901,7 +1021,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                 ["Add Expense", "＋", "Log a purchase", "peach"],
                 ["Transactions", "▤", "See every entry", "lavender"],
                 ["Savings Goals", "✧", "Plan what matters", "mint"],
-                ["Investments", "📈", "Track investments", "butter"],
+                ["Investments", "📈", "Track your portfolio", "butter"],
                 ["Reports", "◒", "Understand your habits", "butter"]
               ].map(([p, ic, desc, t]) => (
                 <button
@@ -934,6 +1054,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               {Object.keys(totals).length === 0 ? (
                 <p className="muted">
                   No expenses recorded this month yet.
+                  Add one to see your spending breakdown.
                 </p>
               ) : (
                 Object.entries(totals)
@@ -941,7 +1062,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                   .map(([name, val], i) => (
                     <div className="category-line" key={name}>
                       <div>
-                        <span>{["🍓", "🚲", "🛍️", "🏡", "🌼"][i % 5]}</span>
+                        <span>
+                          {["🍓", "🚲", "🛍️", "🏡", "🌼"][i % 5]}
+                        </span>
                         <b>{name}</b>
                         <strong>{money(val)}</strong>
                       </div>
@@ -960,6 +1083,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </div>
         )}
 
+        {/* ADD EXPENSE */}
         {page === "Add Expense" && (
           <section className="surface form-surface page-enter">
             <span className="kicker">A QUICK MONEY NOTE</span>
@@ -974,7 +1098,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               type="number"
               min="1"
               value={amount}
-              onChange={e => setAmount(e.target.value)}
+              onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
             />
 
@@ -982,23 +1106,25 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             <input
               type="datetime-local"
               value={expenseDate}
-              onChange={e => setExpenseDate(e.target.value)}
+              onChange={(e) => setExpenseDate(e.target.value)}
             />
 
             <label>Category</label>
             <select
               value={category}
-              onChange={e => setCategory(e.target.value)}
+              onChange={(e) => setCategory(e.target.value)}
             >
-              {data.categories.map(c => (
+              {(data.categories || []).map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
 
-            <label>What was it for? <small>Optional</small></label>
+            <label>
+              What was it for? <small>Optional</small>
+            </label>
             <input
               value={note}
-              onChange={e => setNote(e.target.value)}
+              onChange={(e) => setNote(e.target.value)}
               placeholder="Coffee with a friend, groceries…"
             />
 
@@ -1008,6 +1134,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </section>
         )}
 
+        {/* TRANSACTIONS */}
         {page === "Transactions" && (
           <section className="surface page-enter">
             <div className="surface-head">
@@ -1028,14 +1155,20 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                 Your transaction list is waiting for its first entry.
               </p>
             ) : (
-              allTx.map(t => (
+              allTx.map((t) => (
                 <div className="transaction-row" key={t.id}>
                   <div className="transaction-icon">↘</div>
                   <div className="transaction-desc">
                     <b>{t.category}</b>
                     <small>
                       {t.note || "Expense"} ·{" "}
-                      {new Date(t.date).toLocaleString("en-IN")}
+                      {new Date(t.date).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit"
+                      })}
                     </small>
                   </div>
                   <strong>-{money(t.amount)}</strong>
@@ -1051,14 +1184,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </section>
         )}
 
-        {/* INVESTMENTS IS A SEPARATE PAGE */}
-        {page === "Investments" && (
-          <Investments
-            entries={data.investments || []}
-            onChange={entries => update("investments", entries)}
-          />
-        )}
-
+        {/* SAVINGS */}
         {page === "Savings Goals" && (
           <section className="surface form-surface page-enter">
             <span className="kicker">MAKE SPACE FOR YOUR DREAMS</span>
@@ -1072,7 +1198,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               type="number"
               min="0"
               value={data.salary}
-              onChange={e => update("salary", e.target.value)}
+              onChange={(e) => update("salary", e.target.value)}
             />
 
             <label>Additional monthly income (₹)</label>
@@ -1080,7 +1206,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               type="number"
               min="0"
               value={data.extraIncome}
-              onChange={e => update("extraIncome", e.target.value)}
+              onChange={(e) => update("extraIncome", e.target.value)}
             />
 
             <label>Monthly savings target (₹)</label>
@@ -1088,7 +1214,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               type="number"
               min="0"
               value={data.savingsGoal}
-              onChange={e => update("savingsGoal", e.target.value)}
+              onChange={(e) => update("savingsGoal", e.target.value)}
             />
 
             <label>Fixed monthly expenses (₹)</label>
@@ -1096,7 +1222,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               type="number"
               min="0"
               value={data.fixedExpenses}
-              onChange={e => update("fixedExpenses", e.target.value)}
+              onChange={(e) => update("fixedExpenses", e.target.value)}
             />
 
             <div className="note-box">
@@ -1105,10 +1231,22 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             </div>
 
             <div className="savings-summary-grid">
-              <div><small>Saved today</small><b>{money(todaySaved)}</b></div>
-              <div><small>Saved this month</small><b>{money(monthlySavings)}</b></div>
-              <div><small>Saved this year</small><b>{money(yearlySavings)}</b></div>
-              <div><small>All-time savings</small><b>{money(totalSavings)}</b></div>
+              <div>
+                <small>Saved today</small>
+                <b>{money(todaySaved)}</b>
+              </div>
+              <div>
+                <small>Saved this month</small>
+                <b>{money(monthlySavings)}</b>
+              </div>
+              <div>
+                <small>Saved this year</small>
+                <b>{money(yearlySavings)}</b>
+              </div>
+              <div>
+                <small>All-time savings</small>
+                <b>{money(totalSavings)}</b>
+              </div>
             </div>
 
             <div className="saving-entry-box">
@@ -1120,7 +1258,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                 min="0.01"
                 step="0.01"
                 value={savingAmount}
-                onChange={e => setSavingAmount(e.target.value)}
+                onChange={(e) => setSavingAmount(e.target.value)}
                 placeholder="Enter amount"
               />
 
@@ -1128,13 +1266,13 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               <input
                 type="datetime-local"
                 value={savingDate}
-                onChange={e => setSavingDate(e.target.value)}
+                onChange={(e) => setSavingDate(e.target.value)}
               />
 
               <label>Note (optional)</label>
               <input
                 value={savingNote}
-                onChange={e => setSavingNote(e.target.value)}
+                onChange={(e) => setSavingNote(e.target.value)}
                 placeholder="e.g. Monthly transfer"
               />
 
@@ -1150,12 +1288,14 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                 Your savings deposits will appear here.
               </p>
             ) : (
-              allSavings.map(s => (
+              allSavings.map((s) => (
                 <div className="transaction-row" key={s.id}>
                   <div className="transaction-icon">✧</div>
                   <div className="transaction-desc">
                     <b>{s.note || "Savings deposit"}</b>
-                    <small>{new Date(s.date).toLocaleString("en-IN")}</small>
+                    <small>
+                      {new Date(s.date).toLocaleString("en-IN")}
+                    </small>
                   </div>
                   <strong>+{money(s.amount)}</strong>
                   <button
@@ -1163,7 +1303,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                     onClick={() =>
                       update(
                         "savingsEntries",
-                        allSavings.filter(x => x.id !== s.id)
+                        allSavings.filter((x) => x.id !== s.id)
                       )
                     }
                   >
@@ -1175,6 +1315,53 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </section>
         )}
 
+        {/* INVESTMENTS */}
+        {page === "Investments" && (
+          <section className="page-enter">
+            <div className="section-title">
+              <div>
+                <span className="kicker">GROW YOUR FUTURE</span>
+                <h2>Your investment portfolio</h2>
+              </div>
+            </div>
+
+            <div className="stats-grid">
+              <Stat
+                label="Total invested"
+                value={money(totalInvested)}
+                icon="🏦"
+                tone="lavender"
+                sub="Original investment amount"
+                onClick={() => {}}
+              />
+
+              <Stat
+                label="Current value"
+                value={money(currentPortfolioValue)}
+                icon="📈"
+                tone="mint"
+                sub="Latest portfolio valuation"
+                onClick={() => {}}
+              />
+
+              <Stat
+                label="Profit / Loss"
+                value={`${investmentProfitLoss >= 0 ? "+" : ""}${money(investmentProfitLoss)}`}
+                icon={investmentProfitLoss >= 0 ? "↗" : "↘"}
+                tone={investmentProfitLoss >= 0 ? "mint" : "peach"}
+                sub="Current value minus invested"
+                onClick={() => {}}
+              />
+            </div>
+
+            <Investments
+              entries={allInvestments}
+              onChange={(entries) => update("investments", entries)}
+            />
+          </section>
+        )}
+
+        {/* REPORTS */}
         {page === "Reports" && (
           <section className="page-enter">
             <div className="section-title">
@@ -1186,30 +1373,73 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             </div>
 
             <div className="stats-grid">
-              <Stat label="Today spent" value={money(todaySpent)}
-                icon="☀" tone="peach" sub={`${todayTx.length} transactions`}
-                onClick={() => go("Transactions")} />
-              <Stat label="Month spent" value={money(spent)}
-                icon="↘" tone="lavender" sub="Current calendar month"
-                onClick={() => go("Transactions")} />
-              <Stat label="Year spent" value={money(yearSpent)}
-                icon="▥" tone="mint" sub={`Jan–Dec ${year}`}
-                onClick={() => go("Transactions")} />
-              <Stat label="Year savings" value={money(yearlySavings)}
-                icon="✧" tone="butter" sub="Deposits this year"
-                onClick={() => go("Savings Goals")} />
+              <Stat
+                label="Today spent"
+                value={money(todaySpent)}
+                icon="☀"
+                tone="peach"
+                sub={`${todayTx.length} transactions`}
+                onClick={() => go("Transactions")}
+              />
+              <Stat
+                label="Month spent"
+                value={money(spent)}
+                icon="↘"
+                tone="lavender"
+                sub="Current calendar month"
+                onClick={() => go("Transactions")}
+              />
+              <Stat
+                label="Year spent"
+                value={money(yearSpent)}
+                icon="▥"
+                tone="mint"
+                sub={`Jan–Dec ${year}`}
+                onClick={() => go("Transactions")}
+              />
+              <Stat
+                label="Year savings"
+                value={money(yearlySavings)}
+                icon="✧"
+                tone="butter"
+                sub="Deposits this year"
+                onClick={() => go("Savings Goals")}
+              />
             </div>
 
             <div className="stats-grid">
-              <Stat label="Today's savings" value={money(todaySaved)}
-                icon="✧" tone="mint" sub="Deposits today"
-                onClick={() => go("Savings Goals")} />
-              <Stat label="Monthly savings" value={money(monthlySavings)}
-                icon="◈" tone="lavender" sub="Deposits this month"
-                onClick={() => go("Savings Goals")} />
-              <Stat label="All-time savings" value={money(totalSavings)}
-                icon="🏦" tone="butter" sub="All recorded deposits"
-                onClick={() => go("Savings Goals")} />
+              <Stat
+                label="Today's savings"
+                value={money(todaySaved)}
+                icon="✧"
+                tone="mint"
+                sub="Deposits today"
+                onClick={() => go("Savings Goals")}
+              />
+              <Stat
+                label="Monthly savings"
+                value={money(monthlySavings)}
+                icon="◈"
+                tone="lavender"
+                sub="Deposits this month"
+                onClick={() => go("Savings Goals")}
+              />
+              <Stat
+                label="All-time savings"
+                value={money(totalSavings)}
+                icon="🏦"
+                tone="butter"
+                sub="All recorded deposits"
+                onClick={() => go("Savings Goals")}
+              />
+              <Stat
+                label="Investment value"
+                value={money(currentPortfolioValue)}
+                icon="📈"
+                tone="mint"
+                sub="Current portfolio"
+                onClick={() => go("Investments")}
+              />
             </div>
 
             <div className="surface">
@@ -1217,7 +1447,9 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               <h3>Where your money goes</h3>
 
               {Object.keys(totals).length === 0 ? (
-                <p className="muted">Add expenses to build your report.</p>
+                <p className="muted">
+                  Add expenses to build your report.
+                </p>
               ) : (
                 Object.entries(totals)
                   .sort((a, b) => b[1] - a[1])
@@ -1226,14 +1458,19 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
                       <div>
                         <b>{name}</b>
                         <strong>
-                          {money(val)} · {spent ? Math.round(val / spent * 100) : 0}%
+                          {money(val)} ·{" "}
+                          {spent
+                            ? Math.round(val / spent * 100)
+                            : 0}%
                         </strong>
                       </div>
                       <div className="bar-track">
                         <div
                           className="bar-fill"
                           style={{
-                            width: `${spent ? val / spent * 100 : 0}%`
+                            width: `${
+                              spent ? val / spent * 100 : 0
+                            }%`
                           }}
                         />
                       </div>
@@ -1247,22 +1484,29 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
               <h3>{year} month-by-month spending & savings</h3>
 
               {Array.from({ length: 12 }, (_, i) => {
-                const monthExpenses = allTx.filter(t => {
+                const monthExpenses = allTx.filter((t) => {
                   const d = new Date(t.date);
-                  return d.getFullYear() === year && d.getMonth() === i;
+                  return (
+                    d.getFullYear() === year &&
+                    d.getMonth() === i
+                  );
                 });
 
-                const monthDeposits = allSavings.filter(t => {
+                const monthDeposits = allSavings.filter((t) => {
                   const d = new Date(t.date);
-                  return d.getFullYear() === year && d.getMonth() === i;
+                  return (
+                    d.getFullYear() === year &&
+                    d.getMonth() === i
+                  );
                 });
 
                 return (
                   <div className="year-month-row" key={i}>
                     <b>
-                      {new Date(year, i, 1).toLocaleDateString("en-IN", {
-                        month: "short"
-                      })}
+                      {new Date(year, i, 1).toLocaleDateString(
+                        "en-IN",
+                        { month: "short" }
+                      )}
                     </b>
                     <span>Spent {money(sum(monthExpenses))}</span>
                     <strong>Saved {money(sum(monthDeposits))}</strong>
@@ -1273,6 +1517,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </section>
         )}
 
+        {/* PROFILE */}
         {page === "Profile" && (
           <section className="surface form-surface page-enter">
             <span className="kicker">THIS IS YOUR SPACE</span>
@@ -1293,7 +1538,7 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             <label>Display name</label>
             <input
               value={data.profile.name || ""}
-              onChange={e =>
+              onChange={(e) =>
                 update("profile", {
                   ...data.profile,
                   name: e.target.value
@@ -1312,21 +1557,31 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
           </section>
         )}
 
+        {/* SETTINGS */}
         {page === "Settings" && (
           <section className="surface form-surface page-enter">
             <span className="kicker">MAKE IT FEEL LIKE YOURS</span>
             <h2>Personalise MyFinance</h2>
 
             <label>Appearance</label>
+
             <div className="choice-row">
               <button
-                className={theme === "light" ? "choice active-choice" : "choice"}
+                className={
+                  theme === "light"
+                    ? "choice active-choice"
+                    : "choice"
+                }
                 onClick={() => setTheme("light")}
               >
                 ☀ Light
               </button>
               <button
-                className={theme === "dark" ? "choice active-choice" : "choice"}
+                className={
+                  theme === "dark"
+                    ? "choice active-choice"
+                    : "choice"
+                }
                 onClick={() => setTheme("dark")}
               >
                 ☾ Dark
@@ -1334,46 +1589,72 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             </div>
 
             <label>Accent colour</label>
+
             <div className="swatches">
-              {["#7766ee", "#e77d9b", "#2b9c83", "#e5a43a", "#4d8fda", "#bd75d6"].map(c => (
+              {[
+                "#7766ee",
+                "#e77d9b",
+                "#2b9c83",
+                "#e5a43a",
+                "#4d8fda",
+                "#bd75d6"
+              ].map((c) => (
                 <button
                   aria-label={`Set accent ${c}`}
                   key={c}
                   style={{ background: c }}
-                  className={accent === c ? "swatch chosen" : "swatch"}
+                  className={
+                    accent === c ? "swatch chosen" : "swatch"
+                  }
                   onClick={() => setAccent(c)}
                 />
               ))}
             </div>
 
             <label>Notifications</label>
+
             <div className="setting-row">
               <div>
                 <b>Daily money check-in</b>
-                <small>Get reminders and monthly budget alerts.</small>
+                <small>
+                  Get reminders and monthly budget alerts.
+                </small>
               </div>
-              <button className="button-primary compact" onClick={enablePush}>
+              <button
+                className="button-primary compact"
+                onClick={enablePush}
+              >
                 Enable push alerts
               </button>
             </div>
 
             <p className="muted">
               You'll need to allow notifications in your browser.
+              Alerts are scheduled daily when the server-side
+              push setup is complete.
             </p>
 
             <label>Expense categories</label>
+
             <div className="add-category">
               <input
                 value={newCategory}
-                onChange={e => setNewCategory(e.target.value)}
+                onChange={(e) => setNewCategory(e.target.value)}
                 placeholder="Add a category"
               />
               <button
                 className="button-primary compact"
                 onClick={() => {
                   const v = newCategory.trim();
-                  if (v && !data.categories.includes(v)) {
-                    update("categories", [...data.categories, v]);
+
+                  if (
+                    v &&
+                    !(data.categories || []).includes(v)
+                  ) {
+                    update("categories", [
+                      ...(data.categories || []),
+                      v
+                    ]);
                     setNewCategory("");
                   }
                 }}
@@ -1383,14 +1664,14 @@ const investmentProfitLoss = currentPortfolioValue - totalInvested;
             </div>
 
             <div className="chips">
-              {data.categories.map(c => (
+              {(data.categories || []).map((c) => (
                 <span key={c}>
                   {c}
                   <button
                     onClick={() =>
                       update(
                         "categories",
-                        data.categories.filter(x => x !== c)
+                        data.categories.filter((x) => x !== c)
                       )
                     }
                   >
