@@ -1,22 +1,26 @@
 
 .avatar-upload {
-  background: var(--card, #fff);
-  padding: 24px;
+  margin: 25px 0;
+  padding: 25px;
   border-radius: 22px;
+  background: var(--card, #fff);
+  border: 1px solid #e9e5f5;
   text-align: center;
-  margin: 20px 0;
+  max-width: 420px;
 }
 
 .avatar-preview {
-  width: 135px;
-  height: 135px;
-  margin: 0 auto 16px;
+  width: 145px;
+  height: 145px;
+  margin: 0 auto 18px;
   border-radius: 50%;
   overflow: hidden;
-  border: 4px solid var(--accent, #7766ee);
-  background: #eeeafa;
-  display: grid;
-  place-items: center;
+  background: #f0edff;
+  border: 5px solid #e5dfff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 25px rgba(119, 102, 238, .15);
 }
 
 .avatar-preview img {
@@ -26,12 +30,13 @@
 }
 
 .avatar-placeholder {
-  font-size: 48px;
-  color: var(--accent, #7766ee);
+  font-size: 55px;
+  color: #7766ee;
 }
 
 .avatar-upload h3 {
-  margin-bottom: 8px;
+  margin: 10px 0;
+  color: var(--text, #29243d);
 }
 
 .avatar-upload p {
@@ -39,37 +44,42 @@
   font-size: 14px;
 }
 
-.avatar-upload small {
-  display: block;
-  margin-top: 14px;
-  color: #888;
-}
-
 .avatar-select,
 .avatar-save,
 .avatar-remove {
   display: inline-block;
-  padding: 12px 18px;
-  margin: 8px 5px;
+  margin: 8px 4px;
+  padding: 12px 20px;
   border: none;
   border-radius: 12px;
   cursor: pointer;
   font-weight: 600;
+  transition: transform .2s, box-shadow .2s;
 }
 
-.avatar-select,
-.avatar-save {
-  background: var(--accent, #7766ee);
-  color: white;
+.avatar-select {
+  background: #eeeaff;
+  color: #6652d8;
 }
 
 .avatar-select input {
   display: none;
 }
 
+.avatar-save {
+  background: #7766ee;
+  color: white;
+}
+
 .avatar-remove {
-  background: #f4e5e5;
-  color: #a33;
+  background: #fff0f0;
+  color: #d94b61;
+}
+
+.avatar-select:hover,
+.avatar-save:hover,
+.avatar-remove:hover {
+  transform: translateY(-2px);
 }
 
 .avatar-upload button:disabled {
@@ -78,6 +88,14 @@
 }
 
 .avatar-message {
+  padding: 10px;
+  border-radius: 10px;
+  background: #f4f1ff;
+  color: #6652d8 !important;
+}
+
+.avatar-upload small {
+  display: block;
   margin-top: 12px;
-  font-weight: 600;
+  color: #999;
 }
