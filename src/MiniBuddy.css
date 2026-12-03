@@ -1,0 +1,123 @@
+
+.mini-buddy-widget {
+  position: fixed;
+  right: 25px;
+  bottom: 20px;
+  z-index: 9999;
+  width: 150px;
+  text-align: center;
+}
+
+.buddy-message {
+  background: white;
+  color: #29233e;
+  padding: 11px 13px;
+  border-radius: 16px;
+  box-shadow: 0 5px 25px #0002;
+  font-size: 12px;
+  margin-bottom: 8px;
+  animation: buddyMessage 3s ease-in-out infinite;
+}
+
+.buddy-character {
+  width: 125px;
+  height: 175px;
+  margin: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: buddyIdle 2s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.buddy-character img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 8px #0002);
+}
+
+.buddy-placeholder {
+  font-size: 95px;
+}
+
+.buddy-controls {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.buddy-controls button {
+  border: none;
+  background: white;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  box-shadow: 0 3px 12px #0002;
+  transition: transform .2s;
+}
+
+.buddy-controls button:hover {
+  transform: translateY(-5px) scale(1.1);
+}
+
+@keyframes buddyIdle {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(2deg);
+  }
+}
+
+@keyframes buddyMessage {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.buddy-wave {
+  animation: buddyWave .7s ease-in-out infinite;
+}
+
+@keyframes buddyWave {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(12deg) translateY(-8px); }
+}
+
+.buddy-dance {
+  animation: buddyDance .45s ease-in-out infinite;
+}
+
+@keyframes buddyDance {
+  0%, 100% { transform: rotate(-12deg) translateY(0); }
+  50% { transform: rotate(12deg) translateY(-14px); }
+}
+
+.buddy-walk {
+  animation: buddyWalk .5s ease-in-out infinite;
+}
+
+@keyframes buddyWalk {
+  0%, 100% { transform: translateX(-7px) rotate(-8deg); }
+  50% { transform: translateX(7px) rotate(8deg); }
+}
+
+.buddy-sleep {
+  animation: buddySleep 3s ease-in-out infinite;
+}
+
+@keyframes buddySleep {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(12deg) translateY(5px); }
+}
+
+@media (max-width: 600px) {
+  .mini-buddy-widget {
+    right: 8px;
+    bottom: 12px;
+    transform: scale(.85);
+    transform-origin: bottom right;
+  }
+}
