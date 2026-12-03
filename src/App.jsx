@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase, supabaseReady } from "./supabase";
 import Investments from "./Investments";
-
+import AvatarUpload from "./AvatarUpload";
 const initial = {
   salary: 0,
   extraIncome: 0,
