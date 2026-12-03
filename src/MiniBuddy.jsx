@@ -12,7 +12,7 @@ export default function MiniBuddy({
   const [message, setMessage] = useState(
     `Hey ${name}! Ready to save some money? ✨`
   );
-
+<img src="/ssg.jpeg" alt="MyFinance Buddy" />
   useEffect(() => {
     let active = true;
 
