@@ -5,6 +5,7 @@ import Investments from "./Investments";
 import AvatarUpload from "./AvatarUpload";
 import MiniCompanion from "./MiniCompanion";
 import MiniAvatar from "./MiniAvatar";
+import MiniBuddy from "./MiniBuddy";
 const initial = {
   salary: 0,
   extraIncome: 0,
@@ -14,7 +15,11 @@ const initial = {
   categories: ["Food", "Travel", "Shopping", "Bills", "Health", "Other"],
   transactions: [],
   savingsEntries: [],
-  profile: { name: "", avatar: "" },
+  profile: {
+  name: "",
+  avatar: "",
+  avatarPath: ""
+},
   notificationSettings: { dailyReminder: true }
 };
 
@@ -1561,7 +1566,23 @@ export default function App() {
           .slice(0, 1)
           .toUpperCase()}
       </div>
-
+      <AvatarUpload
+  supabase={supabase}
+  userId={session.user.id}
+  currentPath={data.profile.avatarPath}
+  onUploaded={(path) =>
+    update("profile", {
+      ...data.profile,
+      avatarPath: path
+    })
+  }
+  onRemoved={() =>
+    update("profile", {
+      ...data.profile,
+      avatarPath: ""
+    })
+  }
+/>
       <div>
         <b>{data.profile.name || "Your name"}</b>
         <small>{session.user.email}</small>
@@ -1747,7 +1768,11 @@ export default function App() {
           Made for mindful money moments <span>✦</span>
         </footer>
       </main>
-
+        <MiniBuddy
+  supabase={supabase}
+  avatarPath={data.profile.avatarPath}
+  name={data.profile.name || "Buddy"}
+/>
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
