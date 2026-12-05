@@ -1,153 +1,82 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./MiniBuddy.css";
 
-const outfits = ["hoodie", "casual", "nightwear"];
-
-const activities = [
-  {
-    gesture: "walk",
-    message: "Let's take a little walk! 🚶"
-  },
-  {
-    gesture: "dance",
-    message: "Woohoo! You're doing amazing! 🎉"
-  },
-  {
-    gesture: "wave",
-    message: "Hey! Happy to see you! 👋"
-  },
-  {
-    gesture: "sleep",
-    message: "A little rest never hurts! 😴"
-  },
-  {
-    gesture: "idle",
-    message: "Remember to save a little today! 💜"
-  }
+const OUTFITS = [
+  { id: "hoodie", label: "Signature hoodie", image: "/buddy/buddy-hoodie.png" },
+  { id: "casual", label: "Striped shirt + blue jeans", image: "/buddy/buddy-casual.png" },
+  { id: "night", label: "Night pajamas", image: "/buddy/buddy-night.png" }
 ];
 
-function getDailyOutfit() {
-  const day = Math.floor(
-    Date.now() / 86400000
-  );
+const ACTIONS = [
+  { id: "idle", message: "A little progress every day adds up. ✨" },
+  { id: "wave", message: "Hey! Glad you're here! 👋" },
+  { id: "walk", message: "Let's take one step at a time! 🚶" },
+  { id: "dance", message: "Look at you go! Keep it up! 🎉" },
+  { id: "bounce", message: "Your money goals are cheering you on! 💜" },
+  { id: "sleep", message: "Taking a little rest. You've earned it. 😴" }
+];
 
-  return outfits[day % outfits.length];
+function localDayNumber(date) {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
 }
 
-export default function MiniBuddy({
-  supabase,
-  avatarPath,
-  name = "Buddy"
-}) {
-  const [avatarUrl, setAvatarUrl] = useState("");
-  const [gesture, setGesture] = useState("idle");
-  const [outfit, setOutfit] = useState(getDailyOutfit);
-  const [message, setMessage] = useState(
-    `Hey ${name}! Ready for today? ✨`
-  );
+export default function MiniBuddy({ name = "Buddy" }) {
+  const [now, setNow] = useState(() => new Date());
+  const [action, setAction] = useState("idle");
+  const [message, setMessage] = useState(`Hi ${name}! Let's make today count. ✨`);
+  const [manualOutfit, setManualOutfit] = useState(null);
 
+  // Re-check the local date periodically so the outfit rotates after midnight.
   useEffect(() => {
-    let active = true;
-
-    async function loadAvatar() {
-      if (!avatarPath) {
-        setAvatarUrl("");
-        return;
-      }
-
-      const { data, error } = await supabase.storage
-        .from("avatars")
-        .createSignedUrl(avatarPath, 3600);
-
-      if (active && !error) {
-        setAvatarUrl(data.signedUrl);
-      }
-    }
-
-    loadAvatar();
-
-    return () => {
-      active = false;
-    };
-  }, [avatarPath, supabase]);
-
-  // Change outfit automatically when the calendar day changes.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setOutfit(getDailyOutfit());
-    }, 60000);
-
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  // Random activities.
+  // Random little gestures and encouraging messages while the dashboard is open.
   useEffect(() => {
-    const timer = setInterval(() => {
-      const activity =
-        activities[
-          Math.floor(Math.random() * activities.length)
-        ];
-
-      setGesture(activity.gesture);
-      setMessage(activity.message);
-    }, 18000);
-
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => {
+      const next = ACTIONS[Math.floor(Math.random() * ACTIONS.length)];
+      setAction(next.id);
+      setMessage(next.message);
+    }, 8500 + Math.floor(Math.random() * 5000));
+    return () => window.clearInterval(timer);
   }, []);
 
-  const interact = (action) => {
-    const activity = activities.find(
-      (item) => item.gesture === action
-    );
+  const outfitIndex = localDayNumber(now) % OUTFITS.length;
+  const outfit = OUTFITS[manualOutfit ?? outfitIndex];
 
-    if (!activity) return;
-
-    setGesture(activity.gesture);
-    setMessage(activity.message);
+  const act = (id) => {
+    const selected = ACTIONS.find((item) => item.id === id) || ACTIONS[0];
+    setAction(selected.id);
+    setMessage(selected.message);
   };
 
   return (
-    <div className="mini-buddy-widget">
-
-      <div className="buddy-message">
-        {message}
-      </div>
-
-      <div
-        className={`buddy-character buddy-${gesture} outfit-${outfit}`}
-        onClick={() => interact("wave")}
-        title="Click to interact with Buddy"
+    <aside className="mf-buddy" aria-label="MyFinance Buddy companion">
+      <div className="mf-buddy-bubble" aria-live="polite">{message}</div>
+      <button
+        type="button"
+        className={`mf-buddy-stage gesture-${action}`}
+        onClick={() => act("wave")}
+        aria-label="Make your buddy wave"
+        title="Say hello to your buddy"
       >
-        <div className="buddy-photo">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={`${name}'s miniature face`}
-            />
-          ) : (
-            <span>😊</span>
-          )}
-        </div>
-
-        <img
-          className="buddy-body"
-          src={`/buddy-${outfit}.png`}
-          alt={`${outfit} outfit`}
-        />
+        <img src={outfit.image} alt={`MyFinance Buddy wearing ${outfit.label}`} />
+        <span className="mf-buddy-spark">✦</span>
+      </button>
+      <div className="mf-buddy-caption">{outfit.label}</div>
+      <div className="mf-buddy-controls" aria-label="Buddy actions">
+        <button type="button" onClick={() => act("wave")} aria-label="Wave">👋</button>
+        <button type="button" onClick={() => act("walk")} aria-label="Walk">🚶</button>
+        <button type="button" onClick={() => act("dance")} aria-label="Dance">🎉</button>
+        <button type="button" onClick={() => act("sleep")} aria-label="Sleep">😴</button>
+        <button
+          type="button"
+          onClick={() => setManualOutfit((current) => current === null ? (outfitIndex + 1) % OUTFITS.length : (current + 1) % OUTFITS.length)}
+          aria-label="Change outfit"
+          title="Change outfit"
+        >👕</button>
       </div>
-
-      <small className="buddy-outfit-label">
-        Today's outfit: {outfit}
-      </small>
-
-      <div className="buddy-controls">
-        <button onClick={() => interact("wave")}>👋</button>
-        <button onClick={() => interact("walk")}>🚶</button>
-        <button onClick={() => interact("dance")}>🎉</button>
-        <button onClick={() => interact("sleep")}>😴</button>
-      </div>
-
-    </div>
+    </aside>
   );
 }
