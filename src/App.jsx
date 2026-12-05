@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase, supabaseReady } from "./supabase";
 import Investments from "./Investments";
 import AvatarUpload from "./AvatarUpload";
-import MiniBuddy from "./MiniBuddy";
+import MiniBuddy from "./components/MiniBuddy";
 
 const initial = {
   salary: 0,
@@ -1730,12 +1730,9 @@ export default function App() {
         </footer>
       </main>
 
-      {/* ONE FLOATING MINIATURE BUDDY */}
-      <MiniBuddy
-        supabase={supabase}
-        avatarPath={data.profile.avatarPath || ""}
-        name={data.profile.name || "Buddy"}
-      />
+     <MiniBuddy
+  name={data.profile.name || "Buddy"}
+/>
 
       {toast && <div className="toast">{toast}</div>}
     </div>
