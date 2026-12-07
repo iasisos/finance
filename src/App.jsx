@@ -1730,11 +1730,12 @@ export default function App() {
         </footer>
       </main>
 
-     <MiniBuddy
-  name={data.profile.name || "Buddy"}
+     {/* MyFinance wandering buddy */}
+<MiniBuddy
+  name="Buddy"
 />
 
-      {toast && <div className="toast">{toast}</div>}
+{toast && <div className="toast">{toast}</div>}
     </div>
   );
 }
